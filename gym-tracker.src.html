@@ -37,7 +37,7 @@
 <div id="root"></div>
 <script id="app-source" type="text/plain">
 const { useState, useEffect, useMemo, useCallback, memo } = React;
-const APP_VERSION = '10.65';
+const APP_VERSION = '10.66';
 // כל התאריכים בפורמט d.m.yy — בלי אפס מוביל ביום/חודש ושנה בשתי ספרות (27.4.26)
 (function(){
     const dOrig = Date.prototype.toLocaleDateString, sOrig = Date.prototype.toLocaleString;
@@ -1209,6 +1209,9 @@ function ExerciseEntryRow({ ex, logs, sessionStartTime, onSave, onFinish, isLast
     };
 
     const betweenTimer = done.s1 && !done.s2 && restTimerTotal > 0 && !forceSet2Disabled;
+    const [orderMsg, setOrderMsg] = useState('');
+    const orderMsgT = React.useRef(null);
+    const flashOrderMsg = m => { setOrderMsg(m); clearTimeout(orderMsgT.current); orderMsgT.current = setTimeout(() => setOrderMsg(''), 2500); };
 
     // מנוחה קצרה בין יד ימין ליד שמאל (מצב יד-יד): נספרת על תא היד השנייה, אפשר ללחוץ ולדלג עליה. משך ב-localStorage 'gym-hand-rest' (ברירת מחדל 30 שנ׳)
     const [handRest, setHandRest] = useState(null);
@@ -1334,7 +1337,9 @@ function ExerciseEntryRow({ ex, logs, sessionStartTime, onSave, onFinish, isLast
                     const setState = num===1 ? setS1 : num===2 ? setS2 : (u)=>setExtraState(num, u);
                     const isDone   = num===1 ? done.s1 : num===2 ? done.s2 : doneExtra(num);
                     const donePrev = num===1 ? true : num===2 ? done.s1 : (num===3 ? done.s2 : doneExtra(num-1));
-                    const canAct   = !isSaving && (isDone ? true : (num===1 ? !forceSet1Disabled : num===2 ? (done.s1 && !forceSet2Disabled) : donePrev));
+                    // סדר מחייב: חימום (אם פתוח) ← סט 1 ← סט 2 — סט לא נסגר לפני קודמו
+                    const outOfOrder = !isDone && (num===1 ? warmupPending : !donePrev);
+                    const canAct   = !isSaving && !outOfOrder && (isDone ? true : (num===1 ? !forceSet1Disabled : num===2 ? (done.s1 && !forceSet2Disabled) : donePrev));
                     let conic = null, countdown = 0;
                     if (num===1) {
                         const isCross1 = false;
@@ -1352,9 +1357,9 @@ function ExerciseEntryRow({ ex, logs, sessionStartTime, onSave, onFinish, isLast
                         if (bt) { conic = conicStyle(restTimer, restTimerTotal); countdown = restTimer; }
                     }
                     const showCDown = !isDone && countdown > 0;
-                    const canActFinal = canAct || showCDown;
-                    const isActive = !conic && canAct && !isDone && !(num===1 && warmupPending);
-                    return { num, isExtra, state, setState, isDone, canAct, conic, countdown, showCDown, canActFinal, isActive, dimDone: isDone && !(state.wC || state.rC) };
+                    const canActFinal = !outOfOrder && (canAct || showCDown);
+                    const isActive = !conic && canAct && !isDone;
+                    return { num, isExtra, state, setState, isDone, canAct, conic, countdown, showCDown, canActFinal, isActive, outOfOrder, dimDone: isDone && !(state.wC || state.rC) };
                 };
                 const infos = nums.map(info);
                 const warmInfo = infos.find(i => i.isWarm);
@@ -1403,7 +1408,7 @@ function ExerciseEntryRow({ ex, logs, sessionStartTime, onSave, onFinish, isLast
                         <div key={num} onClick={(e)=>{ if (e.target.closest && e.target.closest('button')) return; if (selNum !== num) { setSelNum(num); setSelField(null); } }}
                             style={{...borderSt, borderRadius:'1rem', ...(dimDone && !isSkipC ? {filter:'grayscale(0.85) opacity(0.65)'} : {}), ...(isSel ? {outline:'3px solid #3b82f6', outlineOffset:'1px'} : {})}}
                             className={`relative p-1 flex flex-row gap-1 items-stretch transition-all ${isSkipC ? 'bg-orange-100' : isWarm ? 'bg-amber-50' : isDone ? 'bg-slate-300' : 'bg-white'}`}>
-                            <button onClick={(e)=>{ e.stopPropagation(); if (!canActFinal) return; setSelNum(null); setSelField(null);
+                            <button onClick={(e)=>{ e.stopPropagation(); if (i.outOfOrder) { flashOrderMsg(num===1 ? 'קודם לסגור את החימום (או להסיר אותו ב-X)' : `קודם לסגור את סט ${num-1}`); return; } if (!canActFinal) return; setSelNum(null); setSelField(null);
                                 if (isWarm) { handleWarmupSave(); return; }
                                 if (isTimerEx) { if (timerState?.num===num) { clearInterval(timerIntervalRef.current); setTimerState(null); } handleSetSave(num, {...state, r: isDone ? (state.r||bellyTimerSecs) : bellyTimerSecs}); return; }
                                 if (phC && !logged) { if (side === 'R') { const on = !pend[num]; setPend(p => ({...p, [num]: on})); if (on) startHandRest(num); else setHandRest(null); } else handleSetSave(num, state); return; }
@@ -1479,6 +1484,7 @@ function ExerciseEntryRow({ ex, logs, sessionStartTime, onSave, onFinish, isLast
                                 else handleSetSave(pi.num, {...pi.state, w, ...(pSide === 'L' ? {l: r} : {r})});
                             }
                         }} />}
+                    {orderMsg && <div role="alert" className="mb-1.5 px-3 py-1.5 rounded-2xl bg-red-50 border border-red-300 text-red-600 text-[12px] font-black text-center">{orderMsg}</div>}
                     <div className="grid gap-1.5 items-stretch" dir="rtl" style={{gridTemplateColumns:'1fr 1fr'}}>
                             {(()=>{
                                 // סדר התאים (מימין לשמאל, שורה אחר שורה): חימום (אם יש) בפינה הימנית העליונה;
@@ -1962,10 +1968,11 @@ const DetailView = memo(function DetailView({ group, logs, notes, onSaveNote, im
         const inSess = l => l.exId===ex.id && new Date(l.timestamp).getTime()>sessionStartTime && l.setNum===selN;
         const selSkipLog = selN!=null ? logs.find(l => inSess(l) && l.weight===0 && l.reps===0) : null;
         const selHasLog  = selN!=null && logs.some(inSess);
+        const selOutOfOrder = !selHasLog && ((selN===1 && warmupOpenEx && !doneWEx) || (selN===2 && !doneS1Ex));
         const handleSelSkip = () => {
             if (selN==null) return;
             if (selSkipLog) { onDeleteLog && onDeleteLog(selSkipLog.id); return; }
-            if (selHasLog) return;
+            if (selHasLog || selOutOfOrder) return;
             setSkipDlg({ exId: ex.id, title: customNames[ex.id] || ex.title, setLabel: selN===0 ? 'חימום' : `סט ${selN}`, go: (reason) => {
                 onSave(ex.id, selN, 0, 0, exIsSuperset, reason);
                 if (selN===2 && isLast) setTimeout(()=>onFinish(true), 800);
@@ -2160,10 +2167,10 @@ const DetailView = memo(function DetailView({ group, logs, notes, onSaveNote, im
                             {['0.25','0.5','1','2','2.5','4','5','4-5','10','seq-bar','seq-stack','seq-thigh','seq-leg'].map(o => <option key={o} value={o}>{WEIGHT_SEQ_LABELS[o] || o}</option>)}
                         </select>
                     )}
-                    <button onClick={handleSelSkip} disabled={selN==null || (selHasLog && !selSkipLog)}
+                    <button onClick={handleSelSkip} disabled={selN==null || (selHasLog && !selSkipLog) || selOutOfOrder}
                         className={`flex-1 flex items-center justify-center px-2 h-9 rounded-xl border text-[11px] font-black active:scale-95
                             ${selSkipLog ? 'bg-orange-200 border-orange-300 text-orange-700'
-                              : (selN==null || selHasLog) ? 'bg-slate-100 border-slate-200 text-slate-300'
+                              : (selN==null || selHasLog || selOutOfOrder) ? 'bg-slate-100 border-slate-200 text-slate-300'
                                 : 'bg-slate-100 border-slate-200 text-slate-600'}`}>
                         {selSkipLog ? '↩ בטל' : 'דלג'}
                     </button>
@@ -2418,8 +2425,18 @@ const DetailView = memo(function DetailView({ group, logs, notes, onSaveNote, im
                 let ringBestId = null, ringBestRt = Infinity;
                 // המסגרת אחת בלבד בכל המניפה (סרט + שורת "בעבודה") — על התרגיל שנשאר לו הכי מעט זמן
                 allGroups.forEach(g => { if (isGroupDoneHere(g) || skippedGroups.includes(g.id)) return; const r = rtOfBelow(g); if (r > 0 && r < ringBestRt) { ringBestRt = r; ringBestId = g.id; } });
-                return (
-                    <div className="mt-3 rounded-[1.6rem] border-2 border-slate-300 px-1 pt-2 pb-1"
+                // ספירת התקדמות: תרגיל שהסתיים נספר כבוצע; תרגיל שדולג לא נספר כבוצע ולא כנותר
+                const doneCountF = allGroups.filter(g => isGroupDoneHere(g) && !isSkipG(g)).length;
+                const leftCountF = allGroups.filter(g => !isGroupDoneHere(g) && !isSkipG(g)).length;
+                const skipCountF = allGroups.length - doneCountF - leftCountF;
+                return (<>
+                    <div data-ex-counter className="mt-3 text-center text-[14px] font-black text-slate-700">
+                        {leftCountF === 0 ? 'לא נשארו תרגילים'
+                            : leftCountF === 1 ? <>עוד תרגיל <span className="text-red-600 text-[17px]">1</span></>
+                            : <>עוד <span className="text-red-600 text-[17px]">{leftCountF}</span> תרגילים</>}
+                        <span className="text-[11px] font-bold text-slate-500 mr-2">(בוצעו {doneCountF} מתוך {allGroups.length}{skipCountF > 0 ? ` · דולגו ${skipCountF}` : ''})</span>
+                    </div>
+                    <div className="mt-1 rounded-[1.6rem] border-2 border-slate-300 px-1 pt-2 pb-1"
                          style={{background:'#f1f5f9', boxShadow:'0 1px 3px rgba(15,23,42,0.08)'}}>
                         <div ref={filmStripRef} className="flex gap-2 overflow-x-auto no-scrollbar" dir="rtl"
                             style={{scrollSnapType:'x mandatory', WebkitOverflowScrolling:'touch', paddingInlineStart:8, paddingInlineEnd:`calc(50% - ${ITEM/2}px)`}}
@@ -2558,7 +2575,7 @@ const DetailView = memo(function DetailView({ group, logs, notes, onSaveNote, im
                             </div>
                         )}
                     </div>
-                );
+                </>);
             })()}
             {/* תרגיל הבא — מידע טקסטואלי, תמיד מציג את התרגיל הבא האמיתי (בלי קשר לתצוגה המקדימה בשורת התמונות) */}
             {/* כרטיס "הבא" הוסר לבקשת איתן — המניפה מספיקה. נשאר רק "סוף אימון" כשאין תרגיל הבא */}
@@ -2728,7 +2745,23 @@ const backupContentsSummary = () => {
 let _backupDirHandle = null;
 // האם הכתיבה האחרונה לתיקיית FILING הצליחה — להודעת "נשמר גם ב-FILING / רק במכשיר"
 let _lastFilingOk = false;
-const backupStatusMsg = what => _lastFilingOk ? `${what} נשמר במכשיר וגם בתיקיית FILING ✓` : `${what} נשמר רק במכשיר — FILING לא מקושר ⚠`;
+// שם השגיאה האחרונה בכתיבה ל-FILING — מוצג בהודעה, כדי להבדיל בין "לא מקושר" לבין "מקושר אבל הכתיבה נכשלה"
+let _lastFilingErr = '';
+const filingFailText = () => _lastFilingErr ? `הכתיבה ל-FILING נכשלה (${_lastFilingErr})` : 'FILING לא מקושר';
+const backupStatusMsg = what => _lastFilingOk ? `${what} ירד למכשיר ונשמר גם ב-FILING ✓` : `${what} ירד למכשיר בלבד — ${filingFailText()} ⚠`;
+// הורדה למכשיר: הקישור מצורף לדף והכתובת משתחררת רק אחרי דקה — שחרור מיידי מבטל את ההורדה בחלק מהדפדפנים בטלפון
+const downloadBlob = (blob, fname) => {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = fname; a.style.display = 'none';
+    document.body.appendChild(a); a.click();
+    setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 60000);
+};
+// מגביל זמן — כתיבה שנתקעת לא משאירה את הכפתור בלי תגובה ולא חוסמת את הכתיבות הבאות
+const withTimeout = (promise, ms) => new Promise((res, rej) => {
+    const t = setTimeout(() => { const e = new Error('timeout'); e.name = 'TimeoutError'; rej(e); }, ms);
+    promise.then(v => { clearTimeout(t); res(v); }, e => { clearTimeout(t); rej(e); });
+});
 const getBackupDirName = () => _backupDirHandle?.name || null;
 
 const loadBackupDirHandle = async () => {
@@ -2811,8 +2844,8 @@ const writeFileSafe = (dir, fname, data, { append = false, bom = true } = {}) =>
     const run = async () => {
         let lastErr;
         for (let i = 0; i < 3; i++) {
-            try { return await attempt(append && i === 0); }
-            catch (e) { lastErr = e; await new Promise(r => setTimeout(r, 300 * (i + 1))); }
+            try { return await withTimeout(attempt(append && i === 0), 15000); }
+            catch (e) { lastErr = e; if (e && e.name === 'TimeoutError') break; await new Promise(r => setTimeout(r, 300 * (i + 1))); }
         }
         throw lastErr;
     };
@@ -2836,35 +2869,32 @@ const markBackupOk = () => { try { localStorage.setItem('gym-last-ok-backup', St
 const backupAgeDays = () => { try { const t = Number(localStorage.getItem('gym-last-ok-backup')||0); return t ? (Date.now()-t)/864e5 : Infinity; } catch { return Infinity; } };
 // בקשת אחסון קבוע מהדפדפן — מונעת מהדפדפן למחוק את נתוני האפ כשחסר מקום בטלפון. הדפדפן מחליט (באפ מותקן על המסך הראשי בד"כ מאשר).
 try { navigator.storage && navigator.storage.persist && navigator.storage.persist().then(g => { try { localStorage.setItem('gym-persist-granted', g ? '1' : '0'); } catch {} }); } catch {}
+// גיבוי המדיה רץ ברקע (עשרות MB) — לא מעכב את ההורדה ואת ההודעה, ולא רץ פעמיים במקביל
+let _mediaJob = null;
+const backupMediaInBackground = dir => { if (!_mediaJob) _mediaJob = backupMediaToDir(dir).finally(() => { _mediaJob = null; }); };
+const writeBackupToDir = async (json, fname) => {
+    _lastFilingErr = '';
+    if (!_backupDirHandle) return false;
+    try {
+        const ok = await writeToDir(_backupDirHandle, json, fname);
+        if (!ok) _lastFilingErr = 'אין הרשאת כתיבה';
+        else backupMediaInBackground(_backupDirHandle);
+        return ok;
+    } catch (e) { _lastFilingErr = (e && (e.name || e.message)) || 'שגיאה'; return false; }
+};
+const backupFileName = () => `gym-backup-${new Date().toLocaleDateString('he-IL').replace(/\./g,'-')}.json`;
+// פעולה יזומה: קודם מורידים עותק למכשיר (מיד, בלי חלון בחירה), ואז כותבים גם ל-FILING אם מחוברת.
+// silent (גיבוי אוטומטי): כתיבה לתיקייה בלבד — הורדה בלי לחיצה גורמת לדפדפן לחסום את כל ההורדות מהאתר.
 const triggerBackupDownload = async (data, silent) => {
     const payload = { ...data, _all: collectAllGymData() };
     const json = JSON.stringify(payload, null, 2);
-    const fname = `gym-backup-${new Date().toLocaleDateString('he-IL').replace(/\./g,'-')}.json`;
-    let dirOk = false;
-    if (_backupDirHandle) {
-        try { dirOk = await writeToDir(_backupDirHandle, json, fname); } catch {}
-        if (dirOk) await backupMediaToDir(_backupDirHandle);
-    }
+    const fname = backupFileName();
+    let downloaded = false;
+    if (!silent) { try { downloadBlob(new Blob([json], { type: 'application/json' }), fname); downloaded = true; } catch {} }
+    const dirOk = await writeBackupToDir(json, fname);
     _lastFilingOk = dirOk;
-    if (!silent && !_backupDirHandle && window.showSaveFilePicker) {
-        try {
-            const opts = { suggestedName: fname, types: [{ description: 'JSON', accept: { 'application/json': ['.json'] } }] };
-            const fh = await window.showSaveFilePicker(opts);
-            const writable = await fh.createWritable();
-            await writable.write(json);
-            await writable.close();
-            try { const parent = await fh.getParent?.(); if (parent) await saveBackupDirHandle(parent); } catch {}
-            markBackupOk();
-            return true;
-        } catch (e) { if (e.name === 'AbortError') return dirOk; }
-    }
-    const blob = new Blob([json], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url; a.download = fname; a.click();
-    URL.revokeObjectURL(url);
-    markBackupOk();
-    return true;
+    if (downloaded || dirOk) markBackupOk();
+    return downloaded || dirOk;
 };
 
 // גיבוי שקט לתיקיית FILING בלבד — ללא הורדה מקומית וללא כל דיאלוג — לשימוש אוטומטי בלחיצת "שמור" בסיכום אימון.
@@ -2873,10 +2903,8 @@ const silentBackupToFiling = async (data) => {
     if (!_backupDirHandle) return false;
     try {
         const payload = { ...data, _all: collectAllGymData() };
-        const json = JSON.stringify(payload, null, 2);
-        const fname = `gym-backup-${new Date().toLocaleDateString('he-IL').replace(/\./g,'-')}.json`;
-        const ok = await writeToDir(_backupDirHandle, json, fname);
-        if (ok) { markBackupOk(); await backupMediaToDir(_backupDirHandle); }
+        const ok = await writeBackupToDir(JSON.stringify(payload, null, 2), backupFileName());
+        if (ok) markBackupOk();
         _lastFilingOk = !!ok;
         return ok;
     } catch { return false; }
@@ -3098,6 +3126,7 @@ const ManageView = ({ logs, notes, images, videos, settings, sessionStartTime, s
     };
     const [backupDir, setBackupDir] = useState(getBackupDirName);
     const handleBackup = async () => {
+        showToast('מגבה…');
         const ok = await triggerBackupDownload({
             logs, notes, images, videos, settings, groupOrder,
             sessionStart:   sessionStartTime,
@@ -3784,7 +3813,7 @@ const ManageView = ({ logs, notes, images, videos, settings, sessionStartTime, s
 
                                 const fname = `gym-report-${period}-${now.toISOString().slice(0,10)}.txt`;
                                 saveTextFile(fname, txt).then(savedToFiling => {
-                                    showToast(`דוח ${periodLabel.split('—')[0].trim()} נשמר במכשיר${savedToFiling?` וגם בתיקיית ${filingDirName} ✓`:' בלבד — FILING לא מקושר ⚠'}`, !savedToFiling);
+                                    showToast(`דוח ${periodLabel.split('—')[0].trim()} נשמר במכשיר${savedToFiling?` וגם בתיקיית ${filingDirName} ✓`:` בלבד — ${filingFailText()} ⚠`}`, !savedToFiling);
                                 });
                             };
                             const generateDevNotesReport = () => {
@@ -3808,7 +3837,7 @@ ${markImplemented(t)}\n\n`; });
                                 // חשוב: ייצוא הדוח *לא* מסמן הערות כ"בוצעו" — סימון בוצע נעשה אך ורק ידנית (כפתור ה-✓
                                 // ליד כל הערה), כי הערה שרק יוצאה בדוח לא בהכרח יושמה בפועל בקוד
                                 saveTextFile(fname, txt).then(savedToFiling => {
-                                    showToast(`דוח הערות לשיפור נשמר במכשיר${savedToFiling?` וגם בתיקיית ${filingDirName} ✓`:' בלבד — FILING לא מקושר ⚠'}`, !savedToFiling);
+                                    showToast(`דוח הערות לשיפור נשמר במכשיר${savedToFiling?` וגם בתיקיית ${filingDirName} ✓`:` בלבד — ${filingFailText()} ⚠`}`, !savedToFiling);
                                     onPurgeImplemented && onPurgeImplemented();
                                 });
                             };
@@ -3825,7 +3854,7 @@ ${markImplemented(t)}\n\n`; });
                                 });
                                 const fname = `gym-exercise-list-${new Date().toISOString().slice(0,10)}.txt`;
                                 saveTextFile(fname, txt).then(savedToFiling => {
-                                    showToast(`רשימת תרגילים נשמרה במכשיר${savedToFiling?` וגם בתיקיית ${filingDirName} ✓`:' בלבד — FILING לא מקושר ⚠'}`, !savedToFiling);
+                                    showToast(`רשימת תרגילים נשמרה במכשיר${savedToFiling?` וגם בתיקיית ${filingDirName} ✓`:` בלבד — ${filingFailText()} ⚠`}`, !savedToFiling);
                                 });
                             };
                             return (<>
@@ -4455,18 +4484,16 @@ function App() {
     // מחזיר true אם הכתיבה ל-FILING הצליחה (למטרות הודעת סטטוס בלבד).
     const saveTextFile = async (fname, txt, append=false) => {
         let filingOk = false;
+        _lastFilingErr = '';
+        try { downloadBlob(new Blob(['\uFEFF'+txt], {type:'text/plain;charset=utf-8'}), fname); } catch {}
         if (filingDirRef.current) {
             try {
                 let perm = await filingDirRef.current.queryPermission({ mode: 'readwrite' });
                 if (perm !== 'granted') perm = await filingDirRef.current.requestPermission({ mode: 'readwrite' });
                 if (perm === 'granted') filingOk = await writeFileSafe(filingDirRef.current, fname, txt, { append });
-            } catch {}
+                else _lastFilingErr = 'אין הרשאת כתיבה';
+            } catch (e) { _lastFilingErr = (e && (e.name || e.message)) || 'שגיאה'; }
         }
-        const blob = new Blob(['﻿'+txt], {type:'text/plain;charset=utf-8'});
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url; a.download = fname; a.click();
-        URL.revokeObjectURL(url);
         return filingOk;
     };
     // כתיבה שקטה ל-FILING בלבד (ללא הורדה מקומית) — לשימוש בסנכרון אוטומטי ברקע, לא בפעולה יזומה של המשתמש
@@ -4810,8 +4837,7 @@ function App() {
                 customNames:     LS.get('gym-custom-names',     {}),
                 customHowTo:     LS.get('gym-custom-howto',     {})
             };
-            triggerBackupDownload(data, true);
-            LS.set('gym-last-backup-date', today);
+            triggerBackupDownload(data, true).then(ok => { if (ok) LS.set('gym-last-backup-date', today); });
         };
         doAutoBackup();
         const interval = setInterval(doAutoBackup, 60000);
@@ -5045,19 +5071,7 @@ function App() {
             setRestTimers(prev => ({...prev, [exId]: dur}));
             setRestTimerTotals(prev => ({...prev, [exId]: dur}));
         }
-        // תרגיל שסיים את כל הסטים שלו — הטיימר שלו (המנוחה שלפני התרגיל הבא) נשאר רק עד שמתחילים בפועל תרגיל אחר.
-        // ברגע ששמרתי סט בתרגיל אחר, הטיימר של תרגיל גמור כבר לא רלוונטי ונמחק.
-        if (!isSuperset && !isSkipLog) {
-            const gSelf = exerciseGroups.find(g=>g.exercises.some(e=>e.id===exId));
-            const selfIds = new Set((gSelf ? gSelf.exercises : []).map(e=>e.id));
-            const logsNow = [...logsRef.current, newLog];
-            const doneEx = id => { const sl = logsNow.filter(l=>l.exId===id && new Date(l.timestamp).getTime()>wst); return sl.some(l=>l.setNum===1) && sl.some(l=>l.setNum===2); };
-            const staleIds = Object.keys(restTimersRef.current).filter(id => !selfIds.has(id) && doneEx(id));
-            if (staleIds.length) {
-                setRestTimers(prev => { const n = {...prev}; staleIds.forEach(id => delete n[id]); return n; });
-                setRestTimerTotals(prev => { const n = {...prev}; staleIds.forEach(id => delete n[id]); return n; });
-            }
-        }
+        // v10.66: שמירת סט בתרגיל אחר לא מוחקת טיימר של תרגיל שהסתיים — אפשר לשלב תרגיל בזמן המנוחה והטיימר המקורי ממשיך לרוץ
         setReturnGroup(null); // התחיל עבודה בפועל — כפתור "חזור" של המניפה כבר לא רלוונטי
         // שילוב תרגילים (A1, B1, A2, B2): אם סיימתי סט בתרגיל שלא נגמר, ויש תרגיל אחר שכבר התחלתי בו
         // ולא סיימתי — חוזרים אליו להשלמת הסט הבא. הטיימר של התרגיל שעזבתי ממשיך לרוץ ברקע (טיימר לכל תרגיל).
@@ -5975,14 +5989,14 @@ function App() {
                             }} className={`w-full p-3 rounded-xl font-bold active:scale-95 ${summarySaved ? 'text-slate-400 bg-slate-100' : 'text-white bg-blue-600'}`}>
                                 {summarySaved ? 'נשמר' : 'שמור'}
                             </button>
-                            <button onClick={()=>{
-                                triggerBackupDownload({logs, notes, images, videos, settings, groupOrder,
+                            <button onClick={async ()=>{
+                                const ok = await triggerBackupDownload({logs, notes, images, videos, settings, groupOrder,
                                     sessionStart:sessionStartTime, sessionEnd:sessionEndTime,
                                     lastWorkoutSec:durSec, showDetails:LS.get('gym-show-details',{}),
                                     sessionDurations:{...sessionDurations,...(durSec>0?{[sumWst]:durSec}:{})},
-                                    workoutNote:summaryNote});
-                                showToast('הגיבוי הורד');
-                                setSummaryBackedUp(true);
+                                    workoutNote:summaryNote}, false);
+                                showToast(ok ? backupStatusMsg('הגיבוי') : 'הגיבוי נכשל', !_lastFilingOk);
+                                if (ok) setSummaryBackedUp(true);
                             }} className={`w-full p-3 rounded-xl font-bold active:scale-95 flex items-center justify-center gap-2
                                 ${summaryBackedUp ? 'text-slate-400 bg-slate-100 border border-slate-200'
                                 : summarySaved   ? 'text-white bg-blue-600'
@@ -6074,7 +6088,7 @@ function App() {
                 </button>
             )}
             {backupAgeDays() > 5 && logs.length > 0 && (
-                <button onClick={async e=>{ e.stopPropagation(); await triggerBackupDownload({}, false); setBackupBannerTick(t=>t+1); showToast(backupStatusMsg('הגיבוי'), !_lastFilingOk); }}
+                <button onClick={async e=>{ e.stopPropagation(); showToast('מגבה…'); const ok = await triggerBackupDownload({}, false); setBackupBannerTick(t=>t+1); showToast(ok ? backupStatusMsg('הגיבוי') : 'הגיבוי נכשל', !_lastFilingOk); }}
                     className="relative w-full bg-amber-500 text-slate-900 text-[12px] font-black py-1.5 active:scale-[0.99]">
                     ⚠ {backupAgeDays() === Infinity ? 'עדיין לא בוצע גיבוי' : `לא בוצע גיבוי ${Math.floor(backupAgeDays())} ימים`} — לחץ לגיבוי עכשיו
                 </button>
