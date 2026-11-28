@@ -37,7 +37,7 @@
 <div id="root"></div>
 <script id="app-source" type="text/plain">
 const { useState, useEffect, useMemo, useCallback, memo } = React;
-const APP_VERSION = '10.66';
+const APP_VERSION = '10.67';
 // כל התאריכים בפורמט d.m.yy — בלי אפס מוביל ביום/חודש ושנה בשתי ספרות (27.4.26)
 (function(){
     const dOrig = Date.prototype.toLocaleDateString, sOrig = Date.prototype.toLocaleString;
@@ -529,6 +529,17 @@ const exerciseGroups = [
         const g = exerciseGroups.find(eg => String(eg.id) === String(groupId));
         if (g) g.category = category;
     });
+})();
+
+// ─── אפור ושחור אינם צבעים של תרגילים: תרגיל מותאם אפור מקבל את צבע החלק בגוף שלו, ואם אין כזה — טורקיז
+const DEFAULT_CUSTOM_STYLE = { hex:'#0d9488', badgeColor:'bg-teal-100 text-teal-700', color:'from-teal-500 to-teal-700' };
+const isGreyStyle = g => !g.hex || ['#64748b', '#000000'].includes(String(g.hex).toLowerCase());
+const categoryStyle = (category, self) => {
+    const src = exerciseGroups.find(g => g !== self && g.category === category && !isGreyStyle(g)) || DEFAULT_CUSTOM_STYLE;
+    return { hex: src.hex, badgeColor: src.badgeColor, color: src.color };
+};
+(function recolorGreyGroups() {
+    exerciseGroups.forEach(g => { if (isGreyStyle(g)) Object.assign(g, categoryStyle(g.category, g)); });
 })();
 
 // ─── תרגילים שנמחקו ע"י המשתמש (גם קבועים וגם מותאמים אישית) — מוסרים כאן מהמערך
@@ -2865,8 +2876,19 @@ const writeToDir = async (dirHandle, json, fname) => {
 
 // תמיד מוריד עותק מקומי; אם תיקיית גיבוי/FILING מחוברת, כותב לשם *בנוסף* (לא במקום)
 // חותמת "גיבוי אחרון שהצליח" — לאזהרה במסך כשעבר זמן רב. ('gym-last-ok-backup' ב-localStorage)
-const markBackupOk = () => { try { localStorage.setItem('gym-last-ok-backup', String(Date.now())); } catch {} };
-const backupAgeDays = () => { try { const t = Number(localStorage.getItem('gym-last-ok-backup')||0); return t ? (Date.now()-t)/864e5 : Infinity; } catch { return Infinity; } };
+// החותמת נשמרת גם בזיכרון וגם ב-IndexedDB — כדי שהאזהרה תיעלם גם כשאחסון localStorage מלא
+let _lastBackupAt = 0;
+const markBackupOk = () => {
+    _lastBackupAt = Date.now();
+    try { localStorage.setItem('gym-last-ok-backup', String(_lastBackupAt)); } catch {}
+    IDB.set('last-ok-backup', _lastBackupAt);
+    window.dispatchEvent(new Event('gym-backup-ok'));
+};
+const backupAgeDays = () => {
+    let t = _lastBackupAt;
+    try { t = Math.max(t, Number(localStorage.getItem('gym-last-ok-backup')||0)); } catch {}
+    return t ? (Date.now()-t)/864e5 : Infinity;
+};
 // בקשת אחסון קבוע מהדפדפן — מונעת מהדפדפן למחוק את נתוני האפ כשחסר מקום בטלפון. הדפדפן מחליט (באפ מותקן על המסך הראשי בד"כ מאשר).
 try { navigator.storage && navigator.storage.persist && navigator.storage.persist().then(g => { try { localStorage.setItem('gym-persist-granted', g ? '1' : '0'); } catch {} }); } catch {}
 // גיבוי המדיה רץ ברקע (עשרות MB) — לא מעכב את ההורדה ואת ההודעה, ולא רץ פעמיים במקביל
@@ -2891,9 +2913,10 @@ const triggerBackupDownload = async (data, silent) => {
     const fname = backupFileName();
     let downloaded = false;
     if (!silent) { try { downloadBlob(new Blob([json], { type: 'application/json' }), fname); downloaded = true; } catch {} }
+    if (downloaded) markBackupOk(); // לא מחכים לכתיבה ל-FILING (או לאישור הרשאה) כדי להסיר את האזהרה
     const dirOk = await writeBackupToDir(json, fname);
     _lastFilingOk = dirOk;
-    if (downloaded || dirOk) markBackupOk();
+    if (dirOk) markBackupOk();
     return downloaded || dirOk;
 };
 
@@ -4306,6 +4329,12 @@ function App() {
     // התרגיל שהיה פעיל לפני שדפדפת במניפת התרגילים — כדי שכפתור "חזור" יחזיר אליו
     const [returnGroup,      setReturnGroup]      = useState(null);
     const [backupBannerTick, setBackupBannerTick] = useState(0); // רק לרענון הבאנר אחרי גיבוי
+    useEffect(() => {
+        const refresh = () => setBackupBannerTick(t => t + 1);
+        window.addEventListener('gym-backup-ok', refresh);
+        IDB.get('last-ok-backup').then(t => { if (Number(t) > _lastBackupAt) { _lastBackupAt = Number(t); refresh(); } });
+        return () => window.removeEventListener('gym-backup-ok', refresh);
+    }, []);
     const [manageOpenSection, setManageOpenSection] = useState(null);
     const navigateTo = useCallback((newView) => {
         // אין דף היסטוריה נפרד — "היסטוריה" פותחת את חלק ההיסטוריה שבתוך "ניהול"
@@ -5277,12 +5306,13 @@ function App() {
         if (!category) return;
         const ts = Date.now();
         const styleSource = exerciseGroups.find(g => g.category === category);
+        const style = categoryStyle(category);
         const newGroup = {
             id: `custom-${ts}`,
-            hex: styleSource?.hex || '#64748b',
-            badgeColor: styleSource?.badgeColor || 'bg-slate-100 text-slate-700',
+            hex: style.hex,
+            badgeColor: style.badgeColor,
             title: t, category, icon: styleSource?.icon || '⭐',
-            color: styleSource?.color || 'from-slate-500 to-slate-700',
+            color: style.color,
             machine: styleSource?.machine || '—',
             exercises: [{ id:`custom-${ts}-ex`, title: t, howTo:'', tips:[],
                 ...(parseFloat(newExStartW)>0 ? { startW: parseFloat(newExStartW) } : {}),
@@ -5356,6 +5386,8 @@ function App() {
         const cat = (newCategory || '').trim();
         if (!cat || cat === group.category) return;
         group.category = cat; // מוטציה חיה על האובייקט הגלובלי
+        const live = exerciseGroups.find(g => g.id === group.id); // תרגיל בצבע ברירת המחדל מקבל את צבע החלק בגוף החדש
+        if (live && live.hex === DEFAULT_CUSTOM_STYLE.hex) { live.category = cat; Object.assign(live, categoryStyle(cat, live)); }
         const overrides = LS.get('gym-category-overrides', {});
         overrides[group.id] = cat;
         LS.set('gym-category-overrides', overrides);
@@ -6079,8 +6111,8 @@ function App() {
                 <Icon name="Dumbbell" size={16} className="text-blue-400" />
                 <h1 className="text-lg font-black text-white tracking-widest" style={{letterSpacing:'0.12em'}}>אימון פול-באדי</h1>
                 <Icon name="Dumbbell" size={16} className="text-blue-400" />
+                <span className="absolute bottom-1 left-3 text-[11px] text-white/30 font-bold" dir="ltr">v.{APP_VERSION}</span>
             </div>
-            <span className="absolute bottom-1 left-3 text-[11px] text-white/30 font-bold" dir="ltr">v.{APP_VERSION}</span>
             {!filingDirName && (!filingSupported || filingLoaded) && (
                 <button onClick={e=>{ e.stopPropagation(); if (filingSupported) connectFilingDir(); else showToast('הדפדפן במכשיר זה לא תומך בחיבור תיקיית FILING — הקבצים נשמרים רק במכשיר', true); }}
                     className="relative w-full bg-red-500 text-white text-[12px] font-black py-1.5 active:scale-[0.99]">

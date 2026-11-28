@@ -65,7 +65,7 @@ var _React = React,
   useMemo = _React.useMemo,
   useCallback = _React.useCallback,
   memo = _React.memo;
-var APP_VERSION = '10.66';
+var APP_VERSION = '10.67';
 // כל התאריכים בפורמט d.m.yy — בלי אפס מוביל ביום/חודש ושנה בשתי ספרות (27.4.26)
 (function () {
   var dOrig = Date.prototype.toLocaleDateString,
@@ -1505,6 +1505,31 @@ var exerciseGroups = [{
       return String(eg.id) === String(groupId);
     });
     if (g) g.category = category;
+  });
+})();
+
+// ─── אפור ושחור אינם צבעים של תרגילים: תרגיל מותאם אפור מקבל את צבע החלק בגוף שלו, ואם אין כזה — טורקיז
+var DEFAULT_CUSTOM_STYLE = {
+  hex: '#0d9488',
+  badgeColor: 'bg-teal-100 text-teal-700',
+  color: 'from-teal-500 to-teal-700'
+};
+var isGreyStyle = function isGreyStyle(g) {
+  return !g.hex || ['#64748b', '#000000'].includes(String(g.hex).toLowerCase());
+};
+var categoryStyle = function categoryStyle(category, self) {
+  var src = exerciseGroups.find(function (g) {
+    return g !== self && g.category === category && !isGreyStyle(g);
+  }) || DEFAULT_CUSTOM_STYLE;
+  return {
+    hex: src.hex,
+    badgeColor: src.badgeColor,
+    color: src.color
+  };
+};
+(function recolorGreyGroups() {
+  exerciseGroups.forEach(function (g) {
+    if (isGreyStyle(g)) Object.assign(g, categoryStyle(g.category, g));
   });
 })();
 
@@ -6763,18 +6788,22 @@ var writeToDir = /*#__PURE__*/function () {
 
 // תמיד מוריד עותק מקומי; אם תיקיית גיבוי/FILING מחוברת, כותב לשם *בנוסף* (לא במקום)
 // חותמת "גיבוי אחרון שהצליח" — לאזהרה במסך כשעבר זמן רב. ('gym-last-ok-backup' ב-localStorage)
+// החותמת נשמרת גם בזיכרון וגם ב-IndexedDB — כדי שהאזהרה תיעלם גם כשאחסון localStorage מלא
+var _lastBackupAt = 0;
 var markBackupOk = function markBackupOk() {
+  _lastBackupAt = Date.now();
   try {
-    localStorage.setItem('gym-last-ok-backup', String(Date.now()));
+    localStorage.setItem('gym-last-ok-backup', String(_lastBackupAt));
   } catch (_unused14) {}
+  IDB.set('last-ok-backup', _lastBackupAt);
+  window.dispatchEvent(new Event('gym-backup-ok'));
 };
 var backupAgeDays = function backupAgeDays() {
+  var t = _lastBackupAt;
   try {
-    var t = Number(localStorage.getItem('gym-last-ok-backup') || 0);
-    return t ? (Date.now() - t) / 864e5 : Infinity;
-  } catch (_unused15) {
-    return Infinity;
-  }
+    t = Math.max(t, Number(localStorage.getItem('gym-last-ok-backup') || 0));
+  } catch (_unused15) {}
+  return t ? (Date.now() - t) / 864e5 : Infinity;
 };
 // בקשת אחסון קבוע מהדפדפן — מונעת מהדפדפן למחוק את נתוני האפ כשחסר מקום בטלפון. הדפדפן מחליט (באפ מותקן על המסך הראשי בד"כ מאשר).
 try {
@@ -6849,12 +6878,13 @@ var triggerBackupDownload = /*#__PURE__*/function () {
               downloaded = true;
             } catch (_unused18) {}
           }
+          if (downloaded) markBackupOk(); // לא מחכים לכתיבה ל-FILING (או לאישור הרשאה) כדי להסיר את האזהרה
           _context15.n = 1;
           return writeBackupToDir(json, fname);
         case 1:
           dirOk = _context15.v;
           _lastFilingOk = dirOk;
-          if (downloaded || dirOk) markBackupOk();
+          if (dirOk) markBackupOk();
           return _context15.a(2, downloaded || dirOk);
       }
     }, _callee14);
@@ -10108,6 +10138,23 @@ function App() {
     _useState142 = _slicedToArray(_useState141, 2),
     backupBannerTick = _useState142[0],
     setBackupBannerTick = _useState142[1]; // רק לרענון הבאנר אחרי גיבוי
+  useEffect(function () {
+    var refresh = function refresh() {
+      return setBackupBannerTick(function (t) {
+        return t + 1;
+      });
+    };
+    window.addEventListener('gym-backup-ok', refresh);
+    IDB.get('last-ok-backup').then(function (t) {
+      if (Number(t) > _lastBackupAt) {
+        _lastBackupAt = Number(t);
+        refresh();
+      }
+    });
+    return function () {
+      return window.removeEventListener('gym-backup-ok', refresh);
+    };
+  }, []);
   var _useState143 = useState(null),
     _useState144 = _slicedToArray(_useState143, 2),
     manageOpenSection = _useState144[0],
@@ -12215,14 +12262,15 @@ function App() {
     var styleSource = exerciseGroups.find(function (g) {
       return g.category === category;
     });
+    var style = categoryStyle(category);
     var newGroup = {
       id: "custom-".concat(ts),
-      hex: (styleSource === null || styleSource === void 0 ? void 0 : styleSource.hex) || '#64748b',
-      badgeColor: (styleSource === null || styleSource === void 0 ? void 0 : styleSource.badgeColor) || 'bg-slate-100 text-slate-700',
+      hex: style.hex,
+      badgeColor: style.badgeColor,
       title: t,
       category: category,
       icon: (styleSource === null || styleSource === void 0 ? void 0 : styleSource.icon) || '⭐',
-      color: (styleSource === null || styleSource === void 0 ? void 0 : styleSource.color) || 'from-slate-500 to-slate-700',
+      color: style.color,
       machine: (styleSource === null || styleSource === void 0 ? void 0 : styleSource.machine) || '—',
       exercises: [_objectSpread(_objectSpread(_objectSpread({
         id: "custom-".concat(ts, "-ex"),
@@ -12355,6 +12403,13 @@ function App() {
     var cat = (newCategory || '').trim();
     if (!cat || cat === group.category) return;
     group.category = cat; // מוטציה חיה על האובייקט הגלובלי
+    var live = exerciseGroups.find(function (g) {
+      return g.id === group.id;
+    }); // תרגיל בצבע ברירת המחדל מקבל את צבע החלק בגוף החדש
+    if (live && live.hex === DEFAULT_CUSTOM_STYLE.hex) {
+      live.category = cat;
+      Object.assign(live, categoryStyle(cat, live));
+    }
     var overrides = LS.get('gym-category-overrides', {});
     overrides[group.id] = cat;
     LS.set('gym-category-overrides', overrides);
@@ -13684,10 +13739,10 @@ function App() {
     name: "Dumbbell",
     size: 16,
     className: "text-blue-400"
-  })), /*#__PURE__*/React.createElement("span", {
+  }), /*#__PURE__*/React.createElement("span", {
     className: "absolute bottom-1 left-3 text-[11px] text-white/30 font-bold",
     dir: "ltr"
-  }, "v.", APP_VERSION), !filingDirName && (!filingSupported || filingLoaded) && /*#__PURE__*/React.createElement("button", {
+  }, "v.", APP_VERSION)), !filingDirName && (!filingSupported || filingLoaded) && /*#__PURE__*/React.createElement("button", {
     onClick: function onClick(e) {
       e.stopPropagation();
       if (filingSupported) connectFilingDir();else showToast('הדפדפן במכשיר זה לא תומך בחיבור תיקיית FILING — הקבצים נשמרים רק במכשיר', true);
