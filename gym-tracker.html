@@ -65,7 +65,7 @@ var _React = React,
   useMemo = _React.useMemo,
   useCallback = _React.useCallback,
   memo = _React.memo;
-var APP_VERSION = '10.67';
+var APP_VERSION = '10.68';
 // כל התאריכים בפורמט d.m.yy — בלי אפס מוביל ביום/חודש ושנה בשתי ספרות (27.4.26)
 (function () {
   var dOrig = Date.prototype.toLocaleDateString,
@@ -6820,33 +6820,63 @@ var backupMediaInBackground = function backupMediaInBackground(dir) {
     _mediaJob = null;
   });
 };
-var writeBackupToDir = /*#__PURE__*/function () {
-  var _writeBackupToDir = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee13(json, fname) {
-    var ok, _t19;
+// יעד הגיבוי: תיקיית FILING המחוברת; ספריית גיבוי נפרדת משמשת רק כשאין FILING
+var getBackupTarget = /*#__PURE__*/function () {
+  var _getBackupTarget = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee13() {
+    var _t19;
     return _regenerator().w(function (_context14) {
-      while (1) switch (_context14.p = _context14.n) {
+      while (1) switch (_context14.n) {
         case 0:
-          _lastFilingErr = '';
-          if (_backupDirHandle) {
-            _context14.n = 1;
+          _context14.n = 1;
+          return IDB.get('filingDirHandle');
+        case 1:
+          _t19 = _context14.v;
+          if (_t19) {
+            _context14.n = 2;
             break;
           }
-          return _context14.a(2, false);
-        case 1:
-          _context14.p = 1;
-          _context14.n = 2;
-          return writeToDir(_backupDirHandle, json, fname);
+          _t19 = _backupDirHandle;
         case 2:
-          ok = _context14.v;
-          if (!ok) _lastFilingErr = 'אין הרשאת כתיבה';else backupMediaInBackground(_backupDirHandle);
-          return _context14.a(2, ok);
-        case 3:
-          _context14.p = 3;
-          _t19 = _context14.v;
-          _lastFilingErr = _t19 && (_t19.name || _t19.message) || 'שגיאה';
-          return _context14.a(2, false);
+          return _context14.a(2, _t19);
       }
-    }, _callee13, null, [[1, 3]]);
+    }, _callee13);
+  }));
+  function getBackupTarget() {
+    return _getBackupTarget.apply(this, arguments);
+  }
+  return getBackupTarget;
+}();
+var writeBackupToDir = /*#__PURE__*/function () {
+  var _writeBackupToDir = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee14(json, fname) {
+    var dir, ok, _t20;
+    return _regenerator().w(function (_context15) {
+      while (1) switch (_context15.p = _context15.n) {
+        case 0:
+          _lastFilingErr = '';
+          _context15.p = 1;
+          _context15.n = 2;
+          return getBackupTarget();
+        case 2:
+          dir = _context15.v;
+          if (dir) {
+            _context15.n = 3;
+            break;
+          }
+          return _context15.a(2, false);
+        case 3:
+          _context15.n = 4;
+          return writeToDir(dir, json, fname);
+        case 4:
+          ok = _context15.v;
+          if (!ok) _lastFilingErr = 'אין הרשאת כתיבה';else backupMediaInBackground(dir);
+          return _context15.a(2, ok);
+        case 5:
+          _context15.p = 5;
+          _t20 = _context15.v;
+          _lastFilingErr = _t20 && (_t20.name || _t20.message) || 'שגיאה';
+          return _context15.a(2, false);
+      }
+    }, _callee14, null, [[1, 5]]);
   }));
   function writeBackupToDir(_x13, _x14) {
     return _writeBackupToDir.apply(this, arguments);
@@ -6859,10 +6889,10 @@ var backupFileName = function backupFileName() {
 // פעולה יזומה: קודם מורידים עותק למכשיר (מיד, בלי חלון בחירה), ואז כותבים גם ל-FILING אם מחוברת.
 // silent (גיבוי אוטומטי): כתיבה לתיקייה בלבד — הורדה בלי לחיצה גורמת לדפדפן לחסום את כל ההורדות מהאתר.
 var triggerBackupDownload = /*#__PURE__*/function () {
-  var _triggerBackupDownload = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee14(data, silent) {
+  var _triggerBackupDownload = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee15(data, silent) {
     var payload, json, fname, downloaded, dirOk;
-    return _regenerator().w(function (_context15) {
-      while (1) switch (_context15.n) {
+    return _regenerator().w(function (_context16) {
+      while (1) switch (_context16.n) {
         case 0:
           payload = _objectSpread(_objectSpread({}, data), {}, {
             _all: collectAllGymData()
@@ -6879,15 +6909,15 @@ var triggerBackupDownload = /*#__PURE__*/function () {
             } catch (_unused18) {}
           }
           if (downloaded) markBackupOk(); // לא מחכים לכתיבה ל-FILING (או לאישור הרשאה) כדי להסיר את האזהרה
-          _context15.n = 1;
+          _context16.n = 1;
           return writeBackupToDir(json, fname);
         case 1:
-          dirOk = _context15.v;
+          dirOk = _context16.v;
           _lastFilingOk = dirOk;
           if (dirOk) markBackupOk();
-          return _context15.a(2, downloaded || dirOk);
+          return _context16.a(2, downloaded || dirOk);
       }
-    }, _callee14);
+    }, _callee15);
   }));
   function triggerBackupDownload(_x15, _x16) {
     return _triggerBackupDownload.apply(this, arguments);
@@ -6898,34 +6928,28 @@ var triggerBackupDownload = /*#__PURE__*/function () {
 // גיבוי שקט לתיקיית FILING בלבד — ללא הורדה מקומית וללא כל דיאלוג — לשימוש אוטומטי בלחיצת "שמור" בסיכום אימון.
 // בניגוד ל-triggerBackupDownload (שתמיד מוריד עותק מקומי בכוונה), הפונקציה הזו לא נוגעת בהורדה כלל.
 var silentBackupToFiling = /*#__PURE__*/function () {
-  var _silentBackupToFiling = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee15(data) {
-    var payload, ok, _t20;
-    return _regenerator().w(function (_context16) {
-      while (1) switch (_context16.p = _context16.n) {
+  var _silentBackupToFiling = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee16(data) {
+    var payload, ok, _t21;
+    return _regenerator().w(function (_context17) {
+      while (1) switch (_context17.p = _context17.n) {
         case 0:
-          if (_backupDirHandle) {
-            _context16.n = 1;
-            break;
-          }
-          return _context16.a(2, false);
-        case 1:
-          _context16.p = 1;
+          _context17.p = 0;
           payload = _objectSpread(_objectSpread({}, data), {}, {
             _all: collectAllGymData()
           });
-          _context16.n = 2;
+          _context17.n = 1;
           return writeBackupToDir(JSON.stringify(payload, null, 2), backupFileName());
-        case 2:
-          ok = _context16.v;
+        case 1:
+          ok = _context17.v;
           if (ok) markBackupOk();
           _lastFilingOk = !!ok;
-          return _context16.a(2, ok);
-        case 3:
-          _context16.p = 3;
-          _t20 = _context16.v;
-          return _context16.a(2, false);
+          return _context17.a(2, ok);
+        case 2:
+          _context17.p = 2;
+          _t21 = _context17.v;
+          return _context17.a(2, false);
       }
-    }, _callee15, null, [[1, 3]]);
+    }, _callee16, null, [[0, 2]]);
   }));
   function silentBackupToFiling(_x17) {
     return _silentBackupToFiling.apply(this, arguments);
@@ -6933,16 +6957,16 @@ var silentBackupToFiling = /*#__PURE__*/function () {
   return silentBackupToFiling;
 }();
 var triggerBackupRestore = /*#__PURE__*/function () {
-  var _triggerBackupRestore = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee16() {
-    var opts, _yield$window$showOpe, _yield$window$showOpe2, fh, file, _t21;
-    return _regenerator().w(function (_context17) {
-      while (1) switch (_context17.p = _context17.n) {
+  var _triggerBackupRestore = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee17() {
+    var opts, startDir, _yield$window$showOpe, _yield$window$showOpe2, fh, file, _t22;
+    return _regenerator().w(function (_context18) {
+      while (1) switch (_context18.p = _context18.n) {
         case 0:
           if (!window.showOpenFilePicker) {
-            _context17.n = 5;
+            _context18.n = 6;
             break;
           }
-          _context17.p = 1;
+          _context18.p = 1;
           opts = {
             types: [{
               description: 'JSON',
@@ -6952,30 +6976,34 @@ var triggerBackupRestore = /*#__PURE__*/function () {
             }],
             multiple: false
           };
-          if (_backupDirHandle) opts.startIn = _backupDirHandle;
-          _context17.n = 2;
-          return window.showOpenFilePicker(opts);
+          _context18.n = 2;
+          return getBackupTarget();
         case 2:
-          _yield$window$showOpe = _context17.v;
+          startDir = _context18.v;
+          if (startDir) opts.startIn = startDir;
+          _context18.n = 3;
+          return window.showOpenFilePicker(opts);
+        case 3:
+          _yield$window$showOpe = _context18.v;
           _yield$window$showOpe2 = _slicedToArray(_yield$window$showOpe, 1);
           fh = _yield$window$showOpe2[0];
-          _context17.n = 3;
+          _context18.n = 4;
           return fh.getFile();
-        case 3:
-          file = _context17.v;
-          return _context17.a(2, file);
         case 4:
-          _context17.p = 4;
-          _t21 = _context17.v;
-          if (!(_t21.name === 'AbortError')) {
-            _context17.n = 5;
+          file = _context18.v;
+          return _context18.a(2, file);
+        case 5:
+          _context18.p = 5;
+          _t22 = _context18.v;
+          if (!(_t22.name === 'AbortError')) {
+            _context18.n = 6;
             break;
           }
-          return _context17.a(2, null);
-        case 5:
-          return _context17.a(2, null);
+          return _context18.a(2, null);
+        case 6:
+          return _context18.a(2, null);
       }
-    }, _callee16, null, [[1, 4]]);
+    }, _callee17, null, [[1, 5]]);
   }));
   function triggerBackupRestore() {
     return _triggerBackupRestore.apply(this, arguments);
@@ -7395,7 +7423,6 @@ var ManageView = function ManageView(_ref36) {
   }, []);
   var scrollRef = React.useRef(null);
   var exerciseSectionRef = React.useRef(null);
-  var backupRef = React.useRef(null);
   var settingsRef = React.useRef(null);
   var historyRef = React.useRef(null);
   var musicRef = React.useRef(null);
@@ -7410,7 +7437,6 @@ var ManageView = function ManageView(_ref36) {
   var sectionRefs = {
     casual: casualRef,
     exercises: exerciseSectionRef,
-    backup: backupRef,
     settings: settingsRef,
     history: historyRef,
     music: musicRef,
@@ -7437,13 +7463,12 @@ var ManageView = function ManageView(_ref36) {
   // ─── סידור אלפביתי (א"ב) של קטגוריות הניהול — אוטומטי בכל הוספת קטגוריה ───
   var SECTION_TITLES = {
     casual: 'אימונים מיוחדים',
-    backup: 'גיבוי ושחזור',
     settings: 'הגדרות אימון',
     history: 'היסטוריית אימונים',
     instructors: 'שעות פתיחה ומדריכים',
     music: 'מוזיקה',
     exercises: 'תרגילים',
-    reports: 'דוחות',
+    reports: 'דוחות וגיבויים',
     devNotes: 'הערות לשיפור'
   };
   var sectionOrder = Object.entries(SECTION_TITLES).sort(function (a, b) {
@@ -7473,13 +7498,13 @@ var ManageView = function ManageView(_ref36) {
     backupDir = _useState126[0],
     setBackupDir = _useState126[1];
   var handleBackup = /*#__PURE__*/function () {
-    var _handleBackup = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee17() {
+    var _handleBackup = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee18() {
       var ok;
-      return _regenerator().w(function (_context18) {
-        while (1) switch (_context18.n) {
+      return _regenerator().w(function (_context19) {
+        while (1) switch (_context19.n) {
           case 0:
             showToast('מגבה…');
-            _context18.n = 1;
+            _context19.n = 1;
             return triggerBackupDownload({
               logs: logs,
               notes: notes,
@@ -7500,15 +7525,15 @@ var ManageView = function ManageView(_ref36) {
               customHowTo: LS.get('gym-custom-howto', {})
             }, false);
           case 1:
-            ok = _context18.v;
+            ok = _context19.v;
             if (ok) {
               showToast(backupStatusMsg('הגיבוי') + ' — ' + backupContentsSummary(), !_lastFilingOk);
               setBackupDir(getBackupDirName());
             }
           case 2:
-            return _context18.a(2);
+            return _context19.a(2);
         }
-      }, _callee17);
+      }, _callee18);
     }));
     function handleBackup() {
       return _handleBackup.apply(this, arguments);
@@ -7519,15 +7544,15 @@ var ManageView = function ManageView(_ref36) {
     requestConfirm('שחזור ימחוק את כל הנתונים הקיימים. להמשיך?', function () {
       var reader = new FileReader();
       reader.onload = /*#__PURE__*/function () {
-        var _ref38 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee18(ev) {
-          var data, mediaN, needMedia, perm, _t22, _t23;
-          return _regenerator().w(function (_context19) {
-            while (1) switch (_context19.p = _context19.n) {
+        var _ref38 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee19(ev) {
+          var data, mediaN, needMedia, target, perm, _t23, _t24;
+          return _regenerator().w(function (_context20) {
+            while (1) switch (_context20.p = _context20.n) {
               case 0:
-                _context19.p = 0;
+                _context20.p = 0;
                 data = JSON.parse(ev.target.result);
                 if (!(data._all && _typeof(data._all) === 'object')) {
-                  _context19.n = 9;
+                  _context20.n = 10;
                   break;
                 }
                 Object.entries(data._all).forEach(function (_ref39) {
@@ -7538,55 +7563,59 @@ var ManageView = function ManageView(_ref36) {
                 });
                 // שחזור אוטומטי של סרטונים ומוזיקה מתיקיית הגיבוי המחוברת (gym-media-backup), בלי צעד ידני נוסף
                 mediaN = 0, needMedia = (data._all['gym-uploaded-video-ids'] || []).length > 0 || (data._all['gym-music-list'] || []).length > 0;
-                if (!_backupDirHandle) {
-                  _context19.n = 8;
-                  break;
-                }
-                _context19.p = 1;
-                _context19.n = 2;
-                return _backupDirHandle.queryPermission({
-                  mode: 'read'
-                });
+                _context20.p = 1;
+                _context20.n = 2;
+                return getBackupTarget();
               case 2:
-                perm = _context19.v;
-                if (!(perm !== 'granted')) {
-                  _context19.n = 4;
+                target = _context20.v;
+                if (!target) {
+                  _context20.n = 7;
                   break;
                 }
-                _context19.n = 3;
-                return _backupDirHandle.requestPermission({
+                _context20.n = 3;
+                return target.queryPermission({
                   mode: 'read'
                 });
               case 3:
-                perm = _context19.v;
-              case 4:
-                if (!(perm === 'granted')) {
-                  _context19.n = 6;
+                perm = _context20.v;
+                if (!(perm !== 'granted')) {
+                  _context20.n = 5;
                   break;
                 }
-                _context19.n = 5;
-                return restoreMediaFromDir(_backupDirHandle);
+                _context20.n = 4;
+                return target.requestPermission({
+                  mode: 'read'
+                });
+              case 4:
+                perm = _context20.v;
               case 5:
-                mediaN = _context19.v;
+                if (!(perm === 'granted')) {
+                  _context20.n = 7;
+                  break;
+                }
+                _context20.n = 6;
+                return restoreMediaFromDir(target);
               case 6:
-                _context19.n = 8;
-                break;
+                mediaN = _context20.v;
               case 7:
-                _context19.p = 7;
-                _t22 = _context19.v;
+                _context20.n = 9;
+                break;
               case 8:
+                _context20.p = 8;
+                _t23 = _context20.v;
+              case 9:
                 showToast(mediaN > 0 ? "\u05D4\u05E0\u05EA\u05D5\u05E0\u05D9\u05DD \u05E9\u05D5\u05D7\u05D6\u05E8\u05D5 + ".concat(mediaN, " \u05E7\u05D1\u05E6\u05D9 \u05DE\u05D3\u05D9\u05D4 \u2014 \u05D8\u05D5\u05E2\u05DF \u05DE\u05D7\u05D3\u05E9...") : needMedia ? 'הנתונים שוחזרו. סרטונים/מוזיקה: השתמש ב"שחזור סרטונים ומוזיקה" ובחר gym-media-backup' : 'הנתונים שוחזרו — טוען מחדש...', mediaN === 0 && needMedia);
                 setTimeout(function () {
                   return location.reload();
                 }, needMedia && mediaN === 0 ? 3500 : 900);
-                return _context19.a(2);
-              case 9:
+                return _context20.a(2);
+              case 10:
                 if (data.logs) {
-                  _context19.n = 10;
+                  _context20.n = 11;
                   break;
                 }
                 throw new Error();
-              case 10:
+              case 11:
                 if (data.logs) setLogs(data.logs);
                 if (data.notes) setNotes(data.notes);
                 if (data.images) setImages(data.images);
@@ -7626,16 +7655,16 @@ var ManageView = function ManageView(_ref36) {
                   setCustomNames === null || setCustomNames === void 0 || setCustomNames(data.customNames);
                 }
                 showToast('הנתונים שוחזרו בהצלחה');
-                _context19.n = 12;
+                _context20.n = 13;
                 break;
-              case 11:
-                _context19.p = 11;
-                _t23 = _context19.v;
-                showToast('שגיאה בשחזור', true);
               case 12:
-                return _context19.a(2);
+                _context20.p = 12;
+                _t24 = _context20.v;
+                showToast('שגיאה בשחזור', true);
+              case 13:
+                return _context20.a(2);
             }
-          }, _callee18, null, [[1, 7], [0, 11]]);
+          }, _callee19, null, [[1, 8], [0, 12]]);
         }));
         return function (_x18) {
           return _ref38.apply(this, arguments);
@@ -7645,23 +7674,23 @@ var ManageView = function ManageView(_ref36) {
     });
   };
   var handleRestore = /*#__PURE__*/function () {
-    var _handleRestore = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee19() {
+    var _handleRestore = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee20() {
       var file;
-      return _regenerator().w(function (_context20) {
-        while (1) switch (_context20.n) {
+      return _regenerator().w(function (_context21) {
+        while (1) switch (_context21.n) {
           case 0:
-            _context20.n = 1;
+            _context21.n = 1;
             return triggerBackupRestore();
           case 1:
-            file = _context20.v;
+            file = _context21.v;
             if (file) {
               setBackupDir(getBackupDirName());
               doRestoreFile(file);
             }
           case 2:
-            return _context20.a(2);
+            return _context21.a(2);
         }
-      }, _callee19);
+      }, _callee20);
     }));
     function handleRestore() {
       return _handleRestore.apply(this, arguments);
@@ -7706,140 +7735,6 @@ var ManageView = function ManageView(_ref36) {
     ref: scrollRef,
     className: "flex-1 overflow-y-auto px-3 py-2 flex flex-col gap-1.5 no-scrollbar pb-32 relative"
   }, /*#__PURE__*/React.createElement("section", {
-    ref: backupRef,
-    style: {
-      order: ord('backup')
-    },
-    className: "bg-white rounded-[1.4rem] shadow-sm border border-slate-100 overflow-hidden shrink-0 ".concat(open.backup ? '' : '')
-  }, /*#__PURE__*/React.createElement("button", {
-    onClick: function onClick() {
-      return toggleSection('backup');
-    },
-    className: "w-full flex items-center justify-between px-4 py-2 active:bg-slate-50 shrink-0"
-  }, /*#__PURE__*/React.createElement("h3", {
-    className: "text-[15px] font-black text-slate-800 flex items-center gap-2"
-  }, /*#__PURE__*/React.createElement(Icon, {
-    name: "Database",
-    size: 20,
-    className: "text-sky-500"
-  }), " \u05D2\u05D9\u05D1\u05D5\u05D9 \u05D5\u05E9\u05D7\u05D6\u05D5\u05E8"), /*#__PURE__*/React.createElement(Icon, {
-    name: open.backup ? 'ChevronUp' : 'ChevronDown',
-    size: 18,
-    className: "text-slate-400"
-  })), open.backup && /*#__PURE__*/React.createElement("div", {
-    className: "px-4 pb-3 grid grid-cols-2 gap-2 overflow-y-auto no-scrollbar flex-1"
-  }, /*#__PURE__*/React.createElement("button", {
-    onClick: /*#__PURE__*/_asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee20() {
-      var h, _t24;
-      return _regenerator().w(function (_context21) {
-        while (1) switch (_context21.p = _context21.n) {
-          case 0:
-            _context21.p = 0;
-            _context21.n = 1;
-            return window.showDirectoryPicker();
-          case 1:
-            h = _context21.v;
-            _context21.n = 2;
-            return saveBackupDirHandle(h);
-          case 2:
-            setBackupDir(h.name);
-            showToast('ספריית גיבוי נשמרה');
-            _context21.n = 4;
-            break;
-          case 3:
-            _context21.p = 3;
-            _t24 = _context21.v;
-          case 4:
-            return _context21.a(2);
-        }
-      }, _callee20, null, [[0, 3]]);
-    })),
-    className: "w-full flex items-center gap-2 bg-slate-50 p-2.5 rounded-2xl border border-slate-200 text-slate-600 active:scale-[0.98]"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "bg-slate-200 p-2 rounded-xl"
-  }, /*#__PURE__*/React.createElement(Icon, {
-    name: "FolderOpen",
-    size: 20
-  })), /*#__PURE__*/React.createElement("div", {
-    className: "flex-1 text-right"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "font-black text-sm"
-  }, "\u05E1\u05E4\u05E8\u05D9\u05D9\u05EA \u05D2\u05D9\u05D1\u05D5\u05D9"), /*#__PURE__*/React.createElement("div", {
-    className: "text-[10px] font-bold opacity-70"
-  }, backupDir || 'לחץ לבחירת ספרייה'))), /*#__PURE__*/React.createElement("button", {
-    onClick: handleBackup,
-    className: "w-full flex items-center gap-2 bg-blue-50 p-2.5 rounded-2xl border border-blue-100 text-blue-700 active:scale-[0.98]"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "bg-blue-100 p-2 rounded-xl"
-  }, /*#__PURE__*/React.createElement(Icon, {
-    name: "Download",
-    size: 20
-  })), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
-    className: "font-black text-xs"
-  }, "\u05D2\u05D9\u05D1\u05D5\u05D9 \u05E0\u05EA\u05D5\u05E0\u05D9\u05DD"))), window.showOpenFilePicker ? /*#__PURE__*/React.createElement("button", {
-    onClick: handleRestore,
-    className: "w-full flex items-center gap-2 bg-indigo-50 p-2.5 rounded-2xl border border-indigo-100 text-indigo-700 active:scale-[0.98]"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "bg-indigo-100 p-2 rounded-xl"
-  }, /*#__PURE__*/React.createElement(Icon, {
-    name: "Upload",
-    size: 20
-  })), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
-    className: "font-black text-xs"
-  }, "\u05E9\u05D7\u05D6\u05D5\u05E8 \u05E0\u05EA\u05D5\u05E0\u05D9\u05DD"))) : /*#__PURE__*/React.createElement("label", {
-    className: "w-full flex items-center gap-2 bg-indigo-50 p-2.5 rounded-2xl border border-indigo-100 text-indigo-700 cursor-pointer active:scale-[0.98]"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "bg-indigo-100 p-2 rounded-xl"
-  }, /*#__PURE__*/React.createElement(Icon, {
-    name: "Upload",
-    size: 20
-  })), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
-    className: "font-black text-xs"
-  }, "\u05E9\u05D7\u05D6\u05D5\u05E8 \u05E0\u05EA\u05D5\u05E0\u05D9\u05DD")), /*#__PURE__*/React.createElement("input", {
-    type: "file",
-    accept: ".json",
-    className: "hidden",
-    onChange: handleRestoreFallback
-  })), window.showDirectoryPicker && /*#__PURE__*/React.createElement("button", {
-    onClick: /*#__PURE__*/_asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee21() {
-      var dir, nm, _t25;
-      return _regenerator().w(function (_context22) {
-        while (1) switch (_context22.p = _context22.n) {
-          case 0:
-            _context22.p = 0;
-            _context22.n = 1;
-            return window.showDirectoryPicker();
-          case 1:
-            dir = _context22.v;
-            _context22.n = 2;
-            return restoreMediaFromDir(dir);
-          case 2:
-            nm = _context22.v;
-            if (nm > 0) {
-              showToast("\u05E9\u05D5\u05D7\u05D6\u05E8\u05D5 ".concat(nm, " \u05E7\u05D1\u05E6\u05D9 \u05DE\u05D3\u05D9\u05D4 (\u05E1\u05E8\u05D8\u05D5\u05E0\u05D9\u05DD/\u05DE\u05D5\u05D6\u05D9\u05E7\u05D4) \u2014 \u05D8\u05D5\u05E2\u05DF \u05DE\u05D7\u05D3\u05E9"));
-              setTimeout(function () {
-                return location.reload();
-              }, 1800);
-            } else showToast('לא נמצאו קבצי מדיה בתיקייה שנבחרה', true);
-            _context22.n = 4;
-            break;
-          case 3:
-            _context22.p = 3;
-            _t25 = _context22.v;
-          case 4:
-            return _context22.a(2);
-        }
-      }, _callee21, null, [[0, 3]]);
-    })),
-    className: "w-full flex items-center gap-2 bg-indigo-50 p-2.5 rounded-2xl border border-indigo-100 text-indigo-700 active:scale-[0.98]"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "bg-indigo-100 p-2 rounded-xl"
-  }, /*#__PURE__*/React.createElement(Icon, {
-    name: "Upload",
-    size: 20
-  })), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
-    className: "font-black text-xs"
-  }, "\u05E9\u05D7\u05D6\u05D5\u05E8 \u05E1\u05E8\u05D8\u05D5\u05E0\u05D9\u05DD \u05D5\u05DE\u05D5\u05D6\u05D9\u05E7\u05D4"))))), /*#__PURE__*/React.createElement("section", {
     ref: settingsRef,
     style: {
       order: ord('settings')
@@ -7882,11 +7777,11 @@ var ManageView = function ManageView(_ref36) {
     key: 'warmupRest',
     min: 20,
     max: 180
-  }].map(function (_ref43) {
-    var label = _ref43.label,
-      key = _ref43.key,
-      min = _ref43.min,
-      max = _ref43.max;
+  }].map(function (_ref41) {
+    var label = _ref41.label,
+      key = _ref41.key,
+      min = _ref41.min,
+      max = _ref41.max;
     return /*#__PURE__*/React.createElement("div", {
       key: key,
       className: "flex justify-between items-center bg-slate-50 px-3 py-1 rounded-2xl border border-slate-100"
@@ -8144,17 +8039,17 @@ var ManageView = function ManageView(_ref36) {
         });
       });
     };
-    return /*#__PURE__*/React.createElement(React.Fragment, null, entries.map(function (_ref44) {
+    return /*#__PURE__*/React.createElement(React.Fragment, null, entries.map(function (_ref42) {
       var _Object$entries$find2;
-      var _ref45 = _slicedToArray(_ref44, 2),
-        gkey = _ref45[0],
-        items = _ref45[1];
+      var _ref43 = _slicedToArray(_ref42, 2),
+        gkey = _ref43[0],
+        items = _ref43[1];
       var _sessionGroupInfo2 = sessionGroupInfo(gkey, items),
         wst = _sessionGroupInfo2.wst,
         date = _sessionGroupInfo2.date;
-      var dur = wst ? sessionDurations === null || sessionDurations === void 0 ? void 0 : sessionDurations[wst] : (_Object$entries$find2 = Object.entries(sessionDurations || {}).find(function (_ref46) {
-        var _ref47 = _slicedToArray(_ref46, 1),
-          ts = _ref47[0];
+      var dur = wst ? sessionDurations === null || sessionDurations === void 0 ? void 0 : sessionDurations[wst] : (_Object$entries$find2 = Object.entries(sessionDurations || {}).find(function (_ref44) {
+        var _ref45 = _slicedToArray(_ref44, 1),
+          ts = _ref45[0];
         return new Date(Number(ts)).toLocaleDateString('he-IL') === date;
       })) === null || _Object$entries$find2 === void 0 ? void 0 : _Object$entries$find2[1];
       var wn = wst ? workoutNotes[wst] : null;
@@ -8843,10 +8738,10 @@ var ManageView = function ManageView(_ref36) {
   }, /*#__PURE__*/React.createElement("h3", {
     className: "text-[15px] font-black text-slate-800 flex items-center gap-2"
   }, /*#__PURE__*/React.createElement(Icon, {
-    name: "Download",
+    name: "Database",
     size: 20,
     className: "text-cyan-500"
-  }), " \u05D3\u05D5\u05D7\u05D5\u05EA"), /*#__PURE__*/React.createElement(Icon, {
+  }), " \u05D3\u05D5\u05D7\u05D5\u05EA \u05D5\u05D2\u05D9\u05D1\u05D5\u05D9\u05D9\u05DD"), /*#__PURE__*/React.createElement(Icon, {
     name: open.reports ? 'ChevronUp' : 'ChevronDown',
     size: 18,
     className: "text-slate-400"
@@ -8896,10 +8791,10 @@ var ManageView = function ManageView(_ref36) {
       })).size;
       // זמן ממוצע: רק אימונים שנרשם להם משך סביר (עד 4 שעות) — שעון שנשכח פועל (למשל 8,500 דק') לא מעוות את הממוצע
       var MAX_REAL_DUR = 4 * 3600;
-      var realDurs = sessionGroups.map(function (_ref48) {
-        var _ref49 = _slicedToArray(_ref48, 2),
-          k = _ref49[0],
-          its = _ref49[1];
+      var realDurs = sessionGroups.map(function (_ref46) {
+        var _ref47 = _slicedToArray(_ref46, 2),
+          k = _ref47[0],
+          its = _ref47[1];
         return sessionGroupInfo(k, its).wst;
       }).filter(Boolean).map(function (w) {
         return (sessionDurations || {})[w];
@@ -8935,18 +8830,18 @@ var ManageView = function ManageView(_ref36) {
       txt += '\n';
       var seenBwDates = new Set();
       var sessionsPerDate = {};
-      sessionGroups.forEach(function (_ref50) {
-        var _ref51 = _slicedToArray(_ref50, 2),
-          k = _ref51[0],
-          its = _ref51[1];
+      sessionGroups.forEach(function (_ref48) {
+        var _ref49 = _slicedToArray(_ref48, 2),
+          k = _ref49[0],
+          its = _ref49[1];
         var d0 = sessionGroupInfo(k, its).date;
         sessionsPerDate[d0] = (sessionsPerDate[d0] || 0) + 1;
       });
       var sessionIdxOfDate = {};
-      sessionGroups.forEach(function (_ref52) {
-        var _ref53 = _slicedToArray(_ref52, 2),
-          sKey = _ref53[0],
-          rawItems = _ref53[1];
+      sessionGroups.forEach(function (_ref50) {
+        var _ref51 = _slicedToArray(_ref50, 2),
+          sKey = _ref51[0],
+          rawItems = _ref51[1];
         var _sessionGroupInfo3 = sessionGroupInfo(sKey, rawItems),
           wst = _sessionGroupInfo3.wst,
           date = _sessionGroupInfo3.date;
@@ -8986,10 +8881,10 @@ var ManageView = function ManageView(_ref36) {
           };
           byEx[l.exId].sets.push(l);
         });
-        Object.values(byEx).forEach(function (_ref54) {
+        Object.values(byEx).forEach(function (_ref52) {
           var _sets$2;
-          var name = _ref54.name,
-            sets = _ref54.sets;
+          var name = _ref52.name,
+            sets = _ref52.sets;
           var grp = exerciseGroups.find(function (g) {
             return g.exercises.some(function (e) {
               var _sets$;
@@ -9026,10 +8921,10 @@ var ManageView = function ManageView(_ref36) {
         txt += "".concat('═'.repeat(40), "\n\u05E0\u05EA\u05D5\u05E0\u05D9 \u05D4\u05D0\u05E4\u05DC\u05D9\u05E7\u05E6\u05D9\u05D4 (\u05DE\u05E6\u05D1 \u05E0\u05D5\u05DB\u05D7\u05D9)\n").concat('═'.repeat(40), "\n\n");
         txt += "\u05D4\u05D2\u05D3\u05E8\u05D5\u05EA \u05DE\u05E0\u05D5\u05D7\u05D4: \u05D1\u05D9\u05DF \u05E1\u05D8\u05D9\u05DD ".concat(settings.normalRest || 90, " \u05E9\u05E0\u05F3 | \u05D1\u05D9\u05DF \u05EA\u05E8\u05D2\u05D9\u05DC\u05D9\u05DD ").concat(settings.exerciseRest || 70, " \u05E9\u05E0\u05F3 | \u05E1\u05D5\u05E4\u05E8\u05E1\u05D8 ").concat(settings.supersetRest || 60, " \u05E9\u05E0\u05F3 | \u05D7\u05D9\u05DE\u05D5\u05DD ").concat(settings.warmupRest || 60, " \u05E9\u05E0\u05F3\n");
         var wsAll = settings.weightSteps || {};
-        if (Object.keys(wsAll).length) txt += "\u05DE\u05E8\u05D5\u05D5\u05D7\u05D9 \u05DE\u05E9\u05E7\u05DC \u05DE\u05D5\u05EA\u05D0\u05DE\u05D9\u05DD: ".concat(Object.entries(wsAll).map(function (_ref55) {
-          var _ref56 = _slicedToArray(_ref55, 2),
-            k = _ref56[0],
-            v = _ref56[1];
+        if (Object.keys(wsAll).length) txt += "\u05DE\u05E8\u05D5\u05D5\u05D7\u05D9 \u05DE\u05E9\u05E7\u05DC \u05DE\u05D5\u05EA\u05D0\u05DE\u05D9\u05DD: ".concat(Object.entries(wsAll).map(function (_ref53) {
+          var _ref54 = _slicedToArray(_ref53, 2),
+            k = _ref54[0],
+            v = _ref54[1];
           return "".concat(nm(k), "=").concat(v);
         }).join(', '), "\n");
         var weAll = settings.warmupEmbed || {};
@@ -9037,10 +8932,10 @@ var ManageView = function ManageView(_ref36) {
           return weAll[k];
         });
         if (weOn.length) txt += "\u05EA\u05E8\u05D2\u05D9\u05DC\u05D9\u05DD \u05E2\u05DD \u05D7\u05D9\u05DE\u05D5\u05DD \u05E4\u05EA\u05D5\u05D7: ".concat(weOn.map(nm).join(', '), "\n");
-        if (Object.keys(customNames || {}).length) txt += "\u05E9\u05DE\u05D5\u05EA \u05DE\u05D5\u05EA\u05D0\u05DE\u05D9\u05DD: ".concat(Object.entries(customNames).map(function (_ref57) {
-          var _ref58 = _slicedToArray(_ref57, 2),
-            k = _ref58[0],
-            v = _ref58[1];
+        if (Object.keys(customNames || {}).length) txt += "\u05E9\u05DE\u05D5\u05EA \u05DE\u05D5\u05EA\u05D0\u05DE\u05D9\u05DD: ".concat(Object.entries(customNames).map(function (_ref55) {
+          var _ref56 = _slicedToArray(_ref55, 2),
+            k = _ref56[0],
+            v = _ref56[1];
           return "".concat(k, "\u2192").concat(v);
         }).join(', '), "\n");
         var bwAll = _toConsumableArray(bodyweightLog || []).sort(function (a, b) {
@@ -9049,64 +8944,64 @@ var ManageView = function ManageView(_ref36) {
         if (bwAll.length) txt += "\n\u05DE\u05E9\u05E7\u05DC \u05D2\u05D5\u05E3 (".concat(bwAll.length, " \u05E9\u05E7\u05D9\u05DC\u05D5\u05EA):\n").concat(bwAll.map(function (b) {
           return "  ".concat(new Date(b.timestamp).toLocaleDateString('he-IL'), ": ").concat(b.weight, " \u05E7\u05F4\u05D2");
         }).join('\n'), "\n");
-        var exNotesAll = Object.entries(notes || {}).filter(function (_ref59) {
-          var _ref60 = _slicedToArray(_ref59, 2),
-            t = _ref60[1];
+        var exNotesAll = Object.entries(notes || {}).filter(function (_ref57) {
+          var _ref58 = _slicedToArray(_ref57, 2),
+            t = _ref58[1];
           return t && String(t).trim();
         });
-        if (exNotesAll.length) txt += "\n\u05D4\u05E2\u05E8\u05D5\u05EA \u05EA\u05E8\u05D2\u05D9\u05DC\u05D9\u05DD:\n".concat(exNotesAll.map(function (_ref61) {
-          var _ref62 = _slicedToArray(_ref61, 2),
-            k = _ref62[0],
-            t = _ref62[1];
+        if (exNotesAll.length) txt += "\n\u05D4\u05E2\u05E8\u05D5\u05EA \u05EA\u05E8\u05D2\u05D9\u05DC\u05D9\u05DD:\n".concat(exNotesAll.map(function (_ref59) {
+          var _ref60 = _slicedToArray(_ref59, 2),
+            k = _ref60[0],
+            t = _ref60[1];
           return "  ".concat(nm(k), ": ").concat(t);
         }).join('\n'), "\n");
         var howAll = LS.get('gym-custom-howto', {}) || {},
           tipsAll = LS.get('gym-custom-tips', {}) || {};
-        var howE = Object.entries(howAll).filter(function (_ref63) {
+        var howE = Object.entries(howAll).filter(function (_ref61) {
+            var _ref62 = _slicedToArray(_ref61, 2),
+              t = _ref62[1];
+            return t && String(t).trim();
+          }),
+          tipE = Object.entries(tipsAll).filter(function (_ref63) {
             var _ref64 = _slicedToArray(_ref63, 2),
               t = _ref64[1];
             return t && String(t).trim();
-          }),
-          tipE = Object.entries(tipsAll).filter(function (_ref65) {
-            var _ref66 = _slicedToArray(_ref65, 2),
-              t = _ref66[1];
-            return t && String(t).trim();
           });
-        if (howE.length) txt += "\n\"\u05D0\u05D9\u05DA \u05DC\u05D1\u05E6\u05E2\" \u05DE\u05D5\u05EA\u05D0\u05DD:\n".concat(howE.map(function (_ref67) {
+        if (howE.length) txt += "\n\"\u05D0\u05D9\u05DA \u05DC\u05D1\u05E6\u05E2\" \u05DE\u05D5\u05EA\u05D0\u05DD:\n".concat(howE.map(function (_ref65) {
+          var _ref66 = _slicedToArray(_ref65, 2),
+            k = _ref66[0],
+            t = _ref66[1];
+          return "  ".concat(nm(k), ": ").concat(t);
+        }).join('\n'), "\n");
+        if (tipE.length) txt += "\n\u05D8\u05D9\u05E4\u05D9\u05DD \u05DE\u05D5\u05EA\u05D0\u05DE\u05D9\u05DD:\n".concat(tipE.map(function (_ref67) {
           var _ref68 = _slicedToArray(_ref67, 2),
             k = _ref68[0],
             t = _ref68[1];
           return "  ".concat(nm(k), ": ").concat(t);
         }).join('\n'), "\n");
-        if (tipE.length) txt += "\n\u05D8\u05D9\u05E4\u05D9\u05DD \u05DE\u05D5\u05EA\u05D0\u05DE\u05D9\u05DD:\n".concat(tipE.map(function (_ref69) {
+        var wnE = Object.entries(workoutNotes || {}).filter(function (_ref69) {
           var _ref70 = _slicedToArray(_ref69, 2),
-            k = _ref70[0],
-            t = _ref70[1];
-          return "  ".concat(nm(k), ": ").concat(t);
-        }).join('\n'), "\n");
-        var wnE = Object.entries(workoutNotes || {}).filter(function (_ref71) {
-          var _ref72 = _slicedToArray(_ref71, 2),
-            v = _ref72[1];
+            v = _ref70[1];
           return v && v.note;
         });
-        if (wnE.length) txt += "\n\u05D4\u05E2\u05E8\u05D5\u05EA \u05D0\u05D9\u05DE\u05D5\u05DF (\u05E1\u05D9\u05DB\u05D5\u05DD):\n".concat(wnE.map(function (_ref73) {
-          var _ref74 = _slicedToArray(_ref73, 2),
-            k = _ref74[0],
-            v = _ref74[1];
+        if (wnE.length) txt += "\n\u05D4\u05E2\u05E8\u05D5\u05EA \u05D0\u05D9\u05DE\u05D5\u05DF (\u05E1\u05D9\u05DB\u05D5\u05DD):\n".concat(wnE.map(function (_ref71) {
+          var _ref72 = _slicedToArray(_ref71, 2),
+            k = _ref72[0],
+            v = _ref72[1];
           return "  ".concat(new Date(Number(k)).toLocaleDateString('he-IL'), ": ").concat(v.note);
         }).join('\n'), "\n");
         if ((instructors || []).length) txt += "\n\u05DE\u05D3\u05E8\u05D9\u05DB\u05D9\u05DD:\n".concat(instructors.map(function (i) {
           return "  ".concat(i.name || '(ללא שם)').concat(i.note ? ': ' + i.note : '');
         }).join('\n'), "\n");
-        var dnE = Object.entries(devNotes || {}).filter(function (_ref75) {
-          var _ref76 = _slicedToArray(_ref75, 2),
-            t = _ref76[1];
+        var dnE = Object.entries(devNotes || {}).filter(function (_ref73) {
+          var _ref74 = _slicedToArray(_ref73, 2),
+            t = _ref74[1];
           return t && t.trim();
         });
-        if (dnE.length) txt += "\n\u05D4\u05E2\u05E8\u05D5\u05EA \u05DC\u05E9\u05D9\u05E4\u05D5\u05E8 \u05E4\u05E2\u05D9\u05DC\u05D5\u05EA:\n".concat(dnE.map(function (_ref77) {
-          var _ref78 = _slicedToArray(_ref77, 2),
-            k = _ref78[0],
-            t = _ref78[1];
+        if (dnE.length) txt += "\n\u05D4\u05E2\u05E8\u05D5\u05EA \u05DC\u05E9\u05D9\u05E4\u05D5\u05E8 \u05E4\u05E2\u05D9\u05DC\u05D5\u05EA:\n".concat(dnE.map(function (_ref75) {
+          var _ref76 = _slicedToArray(_ref75, 2),
+            k = _ref76[0],
+            t = _ref76[1];
           return "  ".concat(nm(k), " [").concat(devMetaLabel(k), "]: ").concat(t);
         }).join('\n'), "\n");
         if ((devNotesHistory || []).length) txt += "\n\u05D4\u05D9\u05E1\u05D8\u05D5\u05E8\u05D9\u05D9\u05EA \u05EA\u05D9\u05E7\u05D5\u05E0\u05D9\u05DD (".concat(devNotesHistory.length, "):\n").concat(devNotesHistory.map(function (h) {
@@ -9134,9 +9029,9 @@ var ManageView = function ManageView(_ref36) {
         });
         return customNames[exId] || (ex === null || ex === void 0 ? void 0 : ex.title) || exId;
       };
-      var pending = generalFirst(Object.entries(devNotes || {}).filter(function (_ref79) {
-        var _ref80 = _slicedToArray(_ref79, 2),
-          t = _ref80[1];
+      var pending = generalFirst(Object.entries(devNotes || {}).filter(function (_ref77) {
+        var _ref78 = _slicedToArray(_ref77, 2),
+          t = _ref78[1];
         return t && t.trim();
       }));
       if (!pending.length && !(devNotesHistory || []).length) {
@@ -9147,10 +9042,10 @@ var ManageView = function ManageView(_ref36) {
       txt += "".concat('═'.repeat(40), "\n\n");
       if (pending.length) {
         txt += "\u05D7\u05D3\u05E9\u05D5\u05EA (\u05D8\u05E8\u05DD \u05D8\u05D5\u05E4\u05DC\u05D5):\n\n";
-        pending.forEach(function (_ref81) {
-          var _ref82 = _slicedToArray(_ref81, 2),
-            exId = _ref82[0],
-            t = _ref82[1];
+        pending.forEach(function (_ref79) {
+          var _ref80 = _slicedToArray(_ref79, 2),
+            exId = _ref80[0],
+            t = _ref80[1];
           txt += "\u2022 ".concat(nameOf(exId), " [").concat(devMetaLabel(exId), "]:\n").concat(markImplemented(t), "\n\n");
         });
       }
@@ -9199,7 +9094,9 @@ var ManageView = function ManageView(_ref36) {
       className: "shrink-0 px-3 py-1.5 rounded-xl text-[11px] font-black active:scale-95 ".concat(filingDirName ? 'bg-white text-red-500 border border-red-200' : 'bg-emerald-600 text-white')
     }, filingDirName ? 'נתק' : 'חבר תיקיית FILING')) : /*#__PURE__*/React.createElement("div", {
       className: "mb-2 bg-slate-50 border border-slate-200 rounded-2xl px-3 py-2 text-[11px] font-bold text-slate-400"
-    }, "\u05D9\u05D9\u05E6\u05D5\u05D0 \u05D0\u05D5\u05D8\u05F3 \u05DC\u05EA\u05D9\u05E7\u05D9\u05D9\u05D4 \u05DC\u05D0 \u05E0\u05EA\u05DE\u05DA \u05D1\u05D3\u05E4\u05D3\u05E4\u05DF \u05D6\u05D4"), /*#__PURE__*/React.createElement("div", {
+    }, "\u05D9\u05D9\u05E6\u05D5\u05D0 \u05D0\u05D5\u05D8\u05F3 \u05DC\u05EA\u05D9\u05E7\u05D9\u05D9\u05D4 \u05DC\u05D0 \u05E0\u05EA\u05DE\u05DA \u05D1\u05D3\u05E4\u05D3\u05E4\u05DF \u05D6\u05D4"), /*#__PURE__*/React.createElement("h4", {
+      className: "text-xs font-black text-slate-500 px-1 pb-1"
+    }, "\u05D3\u05D5\u05D7\u05D5\u05EA"), /*#__PURE__*/React.createElement("div", {
       className: "grid grid-cols-2 gap-2 mb-2"
     }, /*#__PURE__*/React.createElement("button", {
       onClick: generateExerciseListReport,
@@ -9261,9 +9158,9 @@ var ManageView = function ManageView(_ref36) {
     }, {
       period: 'all',
       label: 'דוח כולל'
-    }].map(function (_ref83) {
-      var period = _ref83.period,
-        label = _ref83.label;
+    }].map(function (_ref81) {
+      var period = _ref81.period,
+        label = _ref81.label;
       return /*#__PURE__*/React.createElement("button", {
         key: period,
         onClick: function onClick() {
@@ -9276,7 +9173,108 @@ var ManageView = function ManageView(_ref36) {
       }), /*#__PURE__*/React.createElement("span", {
         className: "font-black text-[12px] leading-tight text-center"
       }, label));
-    })));
+    })), /*#__PURE__*/React.createElement("h4", {
+      className: "text-xs font-black text-slate-500 px-1 pt-3 pb-1"
+    }, "\u05D2\u05D9\u05D1\u05D5\u05D9 \u05D5\u05E9\u05D7\u05D6\u05D5\u05E8"), /*#__PURE__*/React.createElement("div", {
+      className: "grid grid-flow-col auto-cols-fr gap-2 mb-1"
+    }, /*#__PURE__*/React.createElement("button", {
+      onClick: handleBackup,
+      className: "flex flex-col items-center gap-1 bg-slate-50 border-slate-200 text-slate-700 py-2 px-1 rounded-2xl border active:scale-[0.98] min-w-0"
+    }, /*#__PURE__*/React.createElement(Icon, {
+      name: "Download",
+      size: 18
+    }), /*#__PURE__*/React.createElement("span", {
+      className: "font-black text-[12px] leading-tight text-center"
+    }, "\u05D2\u05D9\u05D1\u05D5\u05D9 \u05E0\u05EA\u05D5\u05E0\u05D9\u05DD")), window.showOpenFilePicker ? /*#__PURE__*/React.createElement("button", {
+      onClick: handleRestore,
+      className: "flex flex-col items-center gap-1 bg-slate-50 border-slate-200 text-slate-700 py-2 px-1 rounded-2xl border active:scale-[0.98] min-w-0"
+    }, /*#__PURE__*/React.createElement(Icon, {
+      name: "Upload",
+      size: 18
+    }), /*#__PURE__*/React.createElement("span", {
+      className: "font-black text-[12px] leading-tight text-center"
+    }, "\u05E9\u05D7\u05D6\u05D5\u05E8 \u05E0\u05EA\u05D5\u05E0\u05D9\u05DD")) : /*#__PURE__*/React.createElement("label", {
+      className: "flex flex-col items-center gap-1 bg-slate-50 border-slate-200 text-slate-700 py-2 px-1 rounded-2xl border active:scale-[0.98] min-w-0 cursor-pointer"
+    }, /*#__PURE__*/React.createElement(Icon, {
+      name: "Upload",
+      size: 18
+    }), /*#__PURE__*/React.createElement("span", {
+      className: "font-black text-[12px] leading-tight text-center"
+    }, "\u05E9\u05D7\u05D6\u05D5\u05E8 \u05E0\u05EA\u05D5\u05E0\u05D9\u05DD"), /*#__PURE__*/React.createElement("input", {
+      type: "file",
+      accept: ".json",
+      className: "hidden",
+      onChange: handleRestoreFallback
+    })), window.showDirectoryPicker && /*#__PURE__*/React.createElement("button", {
+      onClick: /*#__PURE__*/_asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee21() {
+        var dir, nm, _t25;
+        return _regenerator().w(function (_context22) {
+          while (1) switch (_context22.p = _context22.n) {
+            case 0:
+              _context22.p = 0;
+              _context22.n = 1;
+              return window.showDirectoryPicker();
+            case 1:
+              dir = _context22.v;
+              _context22.n = 2;
+              return restoreMediaFromDir(dir);
+            case 2:
+              nm = _context22.v;
+              if (nm > 0) {
+                showToast("\u05E9\u05D5\u05D7\u05D6\u05E8\u05D5 ".concat(nm, " \u05E7\u05D1\u05E6\u05D9 \u05DE\u05D3\u05D9\u05D4 (\u05E1\u05E8\u05D8\u05D5\u05E0\u05D9\u05DD/\u05DE\u05D5\u05D6\u05D9\u05E7\u05D4) \u2014 \u05D8\u05D5\u05E2\u05DF \u05DE\u05D7\u05D3\u05E9"));
+                setTimeout(function () {
+                  return location.reload();
+                }, 1800);
+              } else showToast('לא נמצאו קבצי מדיה בתיקייה שנבחרה', true);
+              _context22.n = 4;
+              break;
+            case 3:
+              _context22.p = 3;
+              _t25 = _context22.v;
+            case 4:
+              return _context22.a(2);
+          }
+        }, _callee21, null, [[0, 3]]);
+      })),
+      className: "flex flex-col items-center gap-1 bg-slate-50 border-slate-200 text-slate-700 py-2 px-1 rounded-2xl border active:scale-[0.98] min-w-0"
+    }, /*#__PURE__*/React.createElement(Icon, {
+      name: "Upload",
+      size: 18
+    }), /*#__PURE__*/React.createElement("span", {
+      className: "font-black text-[12px] leading-tight text-center"
+    }, "\u05E9\u05D7\u05D6\u05D5\u05E8 \u05E1\u05E8\u05D8\u05D5\u05E0\u05D9\u05DD \u05D5\u05DE\u05D5\u05D6\u05D9\u05E7\u05D4")), window.showDirectoryPicker && !filingDirName && /*#__PURE__*/React.createElement("button", {
+      onClick: /*#__PURE__*/_asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee22() {
+        var h, _t26;
+        return _regenerator().w(function (_context23) {
+          while (1) switch (_context23.p = _context23.n) {
+            case 0:
+              _context23.p = 0;
+              _context23.n = 1;
+              return window.showDirectoryPicker();
+            case 1:
+              h = _context23.v;
+              _context23.n = 2;
+              return saveBackupDirHandle(h);
+            case 2:
+              setBackupDir(h.name);
+              showToast('ספריית גיבוי נשמרה');
+              _context23.n = 4;
+              break;
+            case 3:
+              _context23.p = 3;
+              _t26 = _context23.v;
+            case 4:
+              return _context23.a(2);
+          }
+        }, _callee22, null, [[0, 3]]);
+      })),
+      className: "flex flex-col items-center gap-1 bg-slate-50 border-slate-200 text-slate-700 py-2 px-1 rounded-2xl border active:scale-[0.98] min-w-0"
+    }, /*#__PURE__*/React.createElement(Icon, {
+      name: "Database",
+      size: 18
+    }), /*#__PURE__*/React.createElement("span", {
+      className: "font-black text-[12px] leading-tight text-center"
+    }, backupDir ? "\u05E1\u05E4\u05E8\u05D9\u05D9\u05EA \u05D2\u05D9\u05D1\u05D5\u05D9: ".concat(backupDir) : 'ספריית גיבוי'))));
   }())), /*#__PURE__*/React.createElement("section", {
     ref: devNotesRef,
     style: {
@@ -9496,44 +9494,44 @@ var ManageView = function ManageView(_ref36) {
         className: "w-full text-[13px] font-bold text-slate-700 bg-white border border-amber-200 rounded-xl p-2 outline-none resize-none"
       }));
     })), pending.length > 0 && /*#__PURE__*/React.createElement("button", {
-      onClick: /*#__PURE__*/_asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee22() {
-        var _t26, _t27;
-        return _regenerator().w(function (_context23) {
-          while (1) switch (_context23.p = _context23.n) {
+      onClick: /*#__PURE__*/_asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee23() {
+        var _t27, _t28;
+        return _regenerator().w(function (_context24) {
+          while (1) switch (_context24.p = _context24.n) {
             case 0:
-              _context23.p = 0;
-              _context23.n = 1;
+              _context24.p = 0;
+              _context24.n = 1;
               return navigator.clipboard.writeText(pendingText);
             case 1:
-              _context23.n = 3;
+              _context24.n = 3;
               break;
             case 2:
-              _context23.p = 2;
-              _t26 = _context23.v;
+              _context24.p = 2;
+              _t27 = _context24.v;
             case 3:
               if (!navigator.share) {
-                _context23.n = 7;
+                _context24.n = 7;
                 break;
               }
-              _context23.p = 4;
-              _context23.n = 5;
+              _context24.p = 4;
+              _context24.n = 5;
               return navigator.share({
                 text: pendingText,
                 title: "\u05D4\u05E2\u05E8\u05D5\u05EA \u05DC\u05E9\u05D9\u05E4\u05D5\u05E8 ".concat(new Date().toLocaleDateString('he-IL'))
               });
             case 5:
-              _context23.n = 7;
+              _context24.n = 7;
               break;
             case 6:
-              _context23.p = 6;
-              _t27 = _context23.v;
+              _context24.p = 6;
+              _t28 = _context24.v;
             case 7:
               archive(pending, 'tiktik');
               showToast('ההערות הועתקו ונרשמו בהיסטוריית התיקונים');
             case 8:
-              return _context23.a(2);
+              return _context24.a(2);
           }
-        }, _callee22, null, [[4, 6], [0, 2]]);
+        }, _callee23, null, [[4, 6], [0, 2]]);
       })),
       className: "w-full p-3 rounded-xl font-bold text-white bg-amber-600 active:scale-95"
     }, "\uD83D\uDCCB \u05D4\u05E2\u05EA\u05E7 \u05D5\u05E9\u05DC\u05D7 \u05DC\u05D8\u05D9\u05E7\u05D8\u05D9\u05E7"), /*#__PURE__*/React.createElement("div", {
@@ -9576,26 +9574,26 @@ var ManageView = function ManageView(_ref36) {
         className: "text-[13px] font-bold text-slate-600 whitespace-pre-wrap"
       }, h.text));
     })), /*#__PURE__*/React.createElement("button", {
-      onClick: /*#__PURE__*/_asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee23() {
-        var _t28;
-        return _regenerator().w(function (_context24) {
-          while (1) switch (_context24.p = _context24.n) {
+      onClick: /*#__PURE__*/_asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee24() {
+        var _t29;
+        return _regenerator().w(function (_context25) {
+          while (1) switch (_context25.p = _context25.n) {
             case 0:
-              _context24.p = 0;
-              _context24.n = 1;
+              _context25.p = 0;
+              _context25.n = 1;
               return navigator.clipboard.writeText(historyText);
             case 1:
               showToast('היסטוריית התיקונים הועתקה');
-              _context24.n = 3;
+              _context25.n = 3;
               break;
             case 2:
-              _context24.p = 2;
-              _t28 = _context24.v;
+              _context25.p = 2;
+              _t29 = _context25.v;
               showToast('העתקה נכשלה, נסה שוב', true);
             case 3:
-              return _context24.a(2);
+              return _context25.a(2);
           }
-        }, _callee23, null, [[0, 2]]);
+        }, _callee24, null, [[0, 2]]);
       })),
       className: "w-full p-3 rounded-xl font-bold text-slate-600 bg-slate-100 border border-slate-200 active:scale-95"
     }, "\uD83D\uDCCB \u05D4\u05E2\u05EA\u05E7 \u05D4\u05D9\u05E1\u05D8\u05D5\u05E8\u05D9\u05D9\u05EA \u05EA\u05D9\u05E7\u05D5\u05E0\u05D9\u05DD")));
@@ -9808,10 +9806,10 @@ var HamburgerMenu = memo(function (_ref98) {
     manageExpanded = _useState132[0],
     setManageExpanded = _useState132[1];
   var manageSubs = [{
-    key: 'backup',
-    label: 'גיבוי ושחזור',
+    key: 'reports',
+    label: 'דוחות וגיבויים',
     icon: 'Database',
-    color: 'text-sky-500'
+    color: 'text-cyan-500'
   }, {
     key: 'settings',
     label: 'הגדרות אימון',
@@ -10545,88 +10543,88 @@ function App() {
   var filingSupported = typeof window !== 'undefined' && 'showDirectoryPicker' in window;
   useEffect(function () {
     if (!filingSupported) return;
-    _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee24() {
-      var handle, perm, _t29;
-      return _regenerator().w(function (_context25) {
-        while (1) switch (_context25.p = _context25.n) {
+    _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee25() {
+      var handle, perm, _t30;
+      return _regenerator().w(function (_context26) {
+        while (1) switch (_context26.p = _context26.n) {
           case 0:
-            _context25.n = 1;
+            _context26.n = 1;
             return IDB.get('filingDirHandle');
           case 1:
-            handle = _context25.v;
+            handle = _context26.v;
             setFilingLoaded(true);
             if (handle) {
-              _context25.n = 2;
+              _context26.n = 2;
               break;
             }
-            return _context25.a(2);
+            return _context26.a(2);
           case 2:
             // התיקייה תמיד מוצגת כ"מחוברת" (השם שלה זמין גם בלי הרשאה) — כי כל פונקציית הכתיבה
             // בפועל (saveTextFile וכו') מבקשת הרשאה מחדש לפני כתיבה בכל מקרה. כך החיבור "נשמר"
             // תמיד מבחינת המשתמש, גם אם צריך לאשר גישה מחדש בפעם הבאה שכותבים.
             filingDirRef.current = handle;
             setFilingDirName(handle.name);
-            _context25.p = 3;
-            _context25.n = 4;
+            _context26.p = 3;
+            _context26.n = 4;
             return handle.queryPermission({
               mode: 'readwrite'
             });
           case 4:
-            perm = _context25.v;
+            perm = _context26.v;
             setFilingPermGranted(perm === 'granted');
-            _context25.n = 6;
+            _context26.n = 6;
             break;
           case 5:
-            _context25.p = 5;
-            _t29 = _context25.v;
+            _context26.p = 5;
+            _t30 = _context26.v;
             setFilingPermGranted(false);
           case 6:
-            return _context25.a(2);
+            return _context26.a(2);
         }
-      }, _callee24, null, [[3, 5]]);
+      }, _callee25, null, [[3, 5]]);
     }))();
   }, [filingSupported]);
   // מבקשת הרשאת כתיבה מחדש לתיקיית FILING אם צריך — יש לקרוא לה תוך כדי טיפול בלחיצת משתמש
   // (user gesture), אחרת הדפדפן עלול לחסום את הבקשה בשקט.
   var ensureFilingPermission = /*#__PURE__*/function () {
-    var _ensureFilingPermission = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee25() {
-      var perm, _t30;
-      return _regenerator().w(function (_context26) {
-        while (1) switch (_context26.p = _context26.n) {
+    var _ensureFilingPermission = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee26() {
+      var perm, _t31;
+      return _regenerator().w(function (_context27) {
+        while (1) switch (_context27.p = _context27.n) {
           case 0:
             if (filingDirRef.current) {
-              _context26.n = 1;
+              _context27.n = 1;
               break;
             }
-            return _context26.a(2, false);
+            return _context27.a(2, false);
           case 1:
-            _context26.p = 1;
-            _context26.n = 2;
+            _context27.p = 1;
+            _context27.n = 2;
             return filingDirRef.current.queryPermission({
               mode: 'readwrite'
             });
           case 2:
-            perm = _context26.v;
+            perm = _context27.v;
             if (!(perm !== 'granted')) {
-              _context26.n = 4;
+              _context27.n = 4;
               break;
             }
-            _context26.n = 3;
+            _context27.n = 3;
             return filingDirRef.current.requestPermission({
               mode: 'readwrite'
             });
           case 3:
-            perm = _context26.v;
+            perm = _context27.v;
           case 4:
             setFilingPermGranted(perm === 'granted');
-            return _context26.a(2, perm === 'granted');
+            return _context27.a(2, perm === 'granted');
           case 5:
-            _context26.p = 5;
-            _t30 = _context26.v;
+            _context27.p = 5;
+            _t31 = _context27.v;
             setFilingPermGranted(false);
-            return _context26.a(2, false);
+            return _context27.a(2, false);
         }
-      }, _callee25, null, [[1, 5]]);
+      }, _callee26, null, [[1, 5]]);
     }));
     function ensureFilingPermission() {
       return _ensureFilingPermission.apply(this, arguments);
@@ -10634,48 +10632,48 @@ function App() {
     return ensureFilingPermission;
   }();
   var connectFilingDir = /*#__PURE__*/function () {
-    var _connectFilingDir = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee26() {
-      var handle, perm, _t31;
-      return _regenerator().w(function (_context27) {
-        while (1) switch (_context27.p = _context27.n) {
+    var _connectFilingDir = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee27() {
+      var handle, perm, _t32;
+      return _regenerator().w(function (_context28) {
+        while (1) switch (_context28.p = _context28.n) {
           case 0:
-            _context27.p = 0;
-            _context27.n = 1;
+            _context28.p = 0;
+            _context28.n = 1;
             return window.showDirectoryPicker();
           case 1:
-            handle = _context27.v;
-            _context27.n = 2;
+            handle = _context28.v;
+            _context28.n = 2;
             return handle.requestPermission({
               mode: 'readwrite'
             });
           case 2:
-            perm = _context27.v;
+            perm = _context28.v;
             if (!(perm !== 'granted')) {
-              _context27.n = 3;
+              _context28.n = 3;
               break;
             }
             showToast('לא ניתנה הרשאת כתיבה', true);
-            return _context27.a(2);
+            return _context28.a(2);
           case 3:
-            _context27.n = 4;
+            _context28.n = 4;
             return IDB.set('filingDirHandle', handle);
           case 4:
             filingDirRef.current = handle;
             setFilingDirName(handle.name);
-            _context27.n = 5;
+            _context28.n = 5;
             return saveBackupDirHandle(handle);
           case 5:
             // אותה תיקייה משמשת גם לגיבויי JSON וגם לדוחות/הערות
             showToast("\u05EA\u05D9\u05E7\u05D9\u05D9\u05EA \"".concat(handle.name, "\" \u05D7\u05D5\u05D1\u05E8\u05D4 \u2014 \u05DE\u05E9\u05DE\u05E9\u05EA \u05D2\u05DD \u05DC\u05D3\u05D5\u05D7\u05D5\u05EA \u05D5\u05D2\u05DD \u05DC\u05D2\u05D9\u05D1\u05D5\u05D9\u05D9\u05DD"));
-            _context27.n = 7;
+            _context28.n = 7;
             break;
           case 6:
-            _context27.p = 6;
-            _t31 = _context27.v;
+            _context28.p = 6;
+            _t32 = _context28.v;
           case 7:
-            return _context27.a(2);
+            return _context28.a(2);
         }
-      }, _callee26, null, [[0, 6]]);
+      }, _callee27, null, [[0, 6]]);
     }));
     function connectFilingDir() {
       return _connectFilingDir.apply(this, arguments);
@@ -10683,20 +10681,20 @@ function App() {
     return connectFilingDir;
   }();
   var disconnectFilingDir = /*#__PURE__*/function () {
-    var _disconnectFilingDir = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee27() {
-      return _regenerator().w(function (_context28) {
-        while (1) switch (_context28.n) {
+    var _disconnectFilingDir = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee28() {
+      return _regenerator().w(function (_context29) {
+        while (1) switch (_context29.n) {
           case 0:
-            _context28.n = 1;
+            _context29.n = 1;
             return IDB.del('filingDirHandle');
           case 1:
             filingDirRef.current = null;
             setFilingDirName(null);
             showToast('החיבור לתיקייה נותק');
           case 2:
-            return _context28.a(2);
+            return _context29.a(2);
         }
-      }, _callee27);
+      }, _callee28);
     }));
     function disconnectFilingDir() {
       return _disconnectFilingDir.apply(this, arguments);
@@ -10707,16 +10705,16 @@ function App() {
   // תמיד שומר גם קובץ מקומי (הורדה רגילה) וגם, אם תיקיית FILING מחוברת, כותב לשם במקביל.
   // מחזיר true אם הכתיבה ל-FILING הצליחה (למטרות הודעת סטטוס בלבד).
   var saveTextFile = /*#__PURE__*/function () {
-    var _saveTextFile = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee28(fname, txt) {
+    var _saveTextFile = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee29(fname, txt) {
       var append,
         filingOk,
         perm,
-        _args29 = arguments,
-        _t32;
-      return _regenerator().w(function (_context29) {
-        while (1) switch (_context29.p = _context29.n) {
+        _args30 = arguments,
+        _t33;
+      return _regenerator().w(function (_context30) {
+        while (1) switch (_context30.p = _context30.n) {
           case 0:
-            append = _args29.length > 2 && _args29[2] !== undefined ? _args29[2] : false;
+            append = _args30.length > 2 && _args30[2] !== undefined ? _args30[2] : false;
             filingOk = false;
             _lastFilingErr = '';
             try {
@@ -10725,52 +10723,52 @@ function App() {
               }), fname);
             } catch (_unused30) {}
             if (!filingDirRef.current) {
-              _context29.n = 9;
+              _context30.n = 9;
               break;
             }
-            _context29.p = 1;
-            _context29.n = 2;
+            _context30.p = 1;
+            _context30.n = 2;
             return filingDirRef.current.queryPermission({
               mode: 'readwrite'
             });
           case 2:
-            perm = _context29.v;
+            perm = _context30.v;
             if (!(perm !== 'granted')) {
-              _context29.n = 4;
+              _context30.n = 4;
               break;
             }
-            _context29.n = 3;
+            _context30.n = 3;
             return filingDirRef.current.requestPermission({
               mode: 'readwrite'
             });
           case 3:
-            perm = _context29.v;
+            perm = _context30.v;
           case 4:
             if (!(perm === 'granted')) {
-              _context29.n = 6;
+              _context30.n = 6;
               break;
             }
-            _context29.n = 5;
+            _context30.n = 5;
             return writeFileSafe(filingDirRef.current, fname, txt, {
               append: append
             });
           case 5:
-            filingOk = _context29.v;
-            _context29.n = 7;
+            filingOk = _context30.v;
+            _context30.n = 7;
             break;
           case 6:
             _lastFilingErr = 'אין הרשאת כתיבה';
           case 7:
-            _context29.n = 9;
+            _context30.n = 9;
             break;
           case 8:
-            _context29.p = 8;
-            _t32 = _context29.v;
-            _lastFilingErr = _t32 && (_t32.name || _t32.message) || 'שגיאה';
+            _context30.p = 8;
+            _t33 = _context30.v;
+            _lastFilingErr = _t33 && (_t33.name || _t33.message) || 'שגיאה';
           case 9:
-            return _context29.a(2, filingOk);
+            return _context30.a(2, filingOk);
         }
-      }, _callee28, null, [[1, 8]]);
+      }, _callee29, null, [[1, 8]]);
     }));
     function saveTextFile(_x19, _x20) {
       return _saveTextFile.apply(this, arguments);
@@ -10780,58 +10778,58 @@ function App() {
   // כתיבה שקטה ל-FILING בלבד (ללא הורדה מקומית) — לשימוש בסנכרון אוטומטי ברקע, לא בפעולה יזומה של המשתמש
   var lastSyncedRef = React.useRef({});
   var syncTextFileToFilingOnly = /*#__PURE__*/function () {
-    var _syncTextFileToFilingOnly = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee29(fname, txt) {
-      var perm, _t33;
-      return _regenerator().w(function (_context30) {
-        while (1) switch (_context30.p = _context30.n) {
+    var _syncTextFileToFilingOnly = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee30(fname, txt) {
+      var perm, _t34;
+      return _regenerator().w(function (_context31) {
+        while (1) switch (_context31.p = _context31.n) {
           case 0:
             if (filingDirRef.current) {
-              _context30.n = 1;
+              _context31.n = 1;
               break;
             }
-            return _context30.a(2, false);
+            return _context31.a(2, false);
           case 1:
             if (!(lastSyncedRef.current[fname] === txt)) {
-              _context30.n = 2;
+              _context31.n = 2;
               break;
             }
-            return _context30.a(2, true);
+            return _context31.a(2, true);
           case 2:
-            _context30.p = 2;
-            _context30.n = 3;
+            _context31.p = 2;
+            _context31.n = 3;
             return filingDirRef.current.queryPermission({
               mode: 'readwrite'
             });
           case 3:
-            perm = _context30.v;
+            perm = _context31.v;
             if (!(perm !== 'granted')) {
-              _context30.n = 5;
+              _context31.n = 5;
               break;
             }
-            _context30.n = 4;
+            _context31.n = 4;
             return filingDirRef.current.requestPermission({
               mode: 'readwrite'
             });
           case 4:
-            perm = _context30.v;
+            perm = _context31.v;
           case 5:
             if (!(perm !== 'granted')) {
-              _context30.n = 6;
+              _context31.n = 6;
               break;
             }
-            return _context30.a(2, false);
+            return _context31.a(2, false);
           case 6:
-            _context30.n = 7;
+            _context31.n = 7;
             return writeFileSafe(filingDirRef.current, fname, txt);
           case 7:
             lastSyncedRef.current[fname] = txt;
-            return _context30.a(2, true);
+            return _context31.a(2, true);
           case 8:
-            _context30.p = 8;
-            _t33 = _context30.v;
-            return _context30.a(2, false);
+            _context31.p = 8;
+            _t34 = _context31.v;
+            return _context31.a(2, false);
         }
-      }, _callee29, null, [[2, 8]]);
+      }, _callee30, null, [[2, 8]]);
     }));
     function syncTextFileToFilingOnly(_x21, _x22) {
       return _syncTextFileToFilingOnly.apply(this, arguments);
@@ -10870,10 +10868,10 @@ function App() {
   // חשוב: הייצוא *לא* מסמן הערות כ"בוצעו" — סימון בוצע נעשה אך ורק ידנית (כפתור ה-✓ ליד כל
   // הערה במסך "הערות לשיפור"), כי עצם הייצוא לא אומר שההערה יושמה בפועל בקוד.
   var exportDevNotesReportIfPending = /*#__PURE__*/function () {
-    var _exportDevNotesReportIfPending = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee30() {
+    var _exportDevNotesReportIfPending = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee31() {
       var exportedMap, pending, txt, fname, savedToFiling, nextMap;
-      return _regenerator().w(function (_context31) {
-        while (1) switch (_context31.n) {
+      return _regenerator().w(function (_context32) {
+        while (1) switch (_context32.n) {
           case 0:
             // הדוח האוטומטי כולל רק הערות שטרם יוצאו (לפי טקסט) — הערות שכבר יוצאו לא חוזרות, גם אם לא נמחקו מהרשימה.
             // ההיסטוריה המלאה נשארת זמינה בניהול ← הערות לשיפור.
@@ -10885,10 +10883,10 @@ function App() {
               return t && t.trim() && exportedMap[k] !== t;
             }));
             if (pending.length) {
-              _context31.n = 1;
+              _context32.n = 1;
               break;
             }
-            return _context31.a(2, {
+            return _context32.a(2, {
               exported: false
             });
           case 1:
@@ -10902,10 +10900,10 @@ function App() {
               txt += "\u2022 ".concat(nameOfNoteKey(exId), ":\n").concat(markImplemented(t), "\n\n");
             });
             fname = "gym-dev-notes-report-".concat(new Date().toISOString().slice(0, 10), ".txt");
-            _context31.n = 2;
+            _context32.n = 2;
             return saveTextFile(fname, txt, true);
           case 2:
-            savedToFiling = _context31.v;
+            savedToFiling = _context32.v;
             // מצטרף לדוח של אותו יום (לא דורס)
             nextMap = _objectSpread({}, exportedMap);
             pending.forEach(function (_ref111) {
@@ -10916,12 +10914,12 @@ function App() {
             });
             LS.set('gym-dev-notes-exported', nextMap);
             purgeImplementedNotes();
-            return _context31.a(2, {
+            return _context32.a(2, {
               exported: true,
               savedToFiling: savedToFiling
             });
         }
-      }, _callee30);
+      }, _callee31);
     }));
     function exportDevNotesReportIfPending() {
       return _exportDevNotesReportIfPending.apply(this, arguments);
@@ -11184,11 +11182,11 @@ function App() {
     });
   };
   var handleMusicRemoveOne = /*#__PURE__*/function () {
-    var _handleMusicRemoveOne = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee31(id) {
-      return _regenerator().w(function (_context32) {
-        while (1) switch (_context32.n) {
+    var _handleMusicRemoveOne = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee32(id) {
+      return _regenerator().w(function (_context33) {
+        while (1) switch (_context33.n) {
           case 0:
-            _context32.n = 1;
+            _context33.n = 1;
             return IDB.del("music-".concat(id));
           case 1:
             setMusicList(function (prev) {
@@ -11211,9 +11209,9 @@ function App() {
               return 0;
             });
           case 2:
-            return _context32.a(2);
+            return _context33.a(2);
         }
-      }, _callee31);
+      }, _callee32);
     }));
     function handleMusicRemoveOne(_x23) {
       return _handleMusicRemoveOne.apply(this, arguments);
@@ -11221,13 +11219,13 @@ function App() {
     return handleMusicRemoveOne;
   }();
   var handleMusicRemoveAll = /*#__PURE__*/function () {
-    var _handleMusicRemoveAll = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee32() {
+    var _handleMusicRemoveAll = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee33() {
       var meta;
-      return _regenerator().w(function (_context33) {
-        while (1) switch (_context33.n) {
+      return _regenerator().w(function (_context34) {
+        while (1) switch (_context34.n) {
           case 0:
             meta = LS.get('gym-music-list', []);
-            _context33.n = 1;
+            _context34.n = 1;
             return Promise.all(meta.map(function (_ref122) {
               var id = _ref122.id;
               return IDB.del("music-".concat(id));
@@ -11238,9 +11236,9 @@ function App() {
             setMusicIndex(0);
             setMusicPlaying(false);
           case 2:
-            return _context33.a(2);
+            return _context34.a(2);
         }
-      }, _callee32);
+      }, _callee33);
     }));
     function handleMusicRemoveAll() {
       return _handleMusicRemoveAll.apply(this, arguments);
@@ -11530,45 +11528,83 @@ function App() {
     }
   }, [workoutSec, workoutStartTime]);
 
-  // טעינת ספריית גיבוי שמורה + גיבוי אוטומטי בשעה 20:00
+  // טעינת ספריית גיבוי שמורה + גיבוי אוטומטי ל-FILING בשעה 20:00 (ואם האפ היה סגור — בפתיחה הבאה)
   useEffect(function () {
     loadBackupDirHandle();
-    var doAutoBackup = function doAutoBackup() {
-      var now = new Date();
-      var today = now.toDateString();
-      var lastDate = LS.get('gym-last-backup-date', '');
-      if (lastDate === today) return;
-      if (now.getHours() < 20) return;
-      if (!_backupDirHandle) return;
-      var data = {
-        logs: LS.get('gym-logs', []),
-        notes: LS.get('gym-notes', {}),
-        images: LS.get('gym-images', {}),
-        videos: LS.get('gym-videos', {}),
-        settings: LS.get('gym-settings', {
-          normalRest: 90,
-          exerciseRest: 70,
-          supersetRest: 60,
-          warmupRest: 60
-        }),
-        sessionStart: LS.get('gym-session-start', null),
-        sessionEnd: LS.get('gym-session-end', null),
-        groupOrder: LS.get('gym-group-order', null),
-        lastWorkoutSec: LS.get('gym-last-workout-sec', 0),
-        showDetails: LS.get('gym-show-details', {}),
-        sessionDurations: LS.get('gym-session-durations', {}),
-        workoutNotes: LS.get('gym-workout-notes', {}),
-        instructors: LS.get('gym-instructors', []),
-        hiddenExercises: LS.get('gym-hidden-exercises', []),
-        bodyweightLog: LS.get('gym-bodyweight-log', []),
-        lastSummary: LS.get('gym-last-summary', null),
-        customNames: LS.get('gym-custom-names', {}),
-        customHowTo: LS.get('gym-custom-howto', {})
-      };
-      triggerBackupDownload(data, true).then(function (ok) {
-        if (ok) LS.set('gym-last-backup-date', today);
-      });
-    };
+    var running = false;
+    var doAutoBackup = /*#__PURE__*/function () {
+      var _doAutoBackup = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee34() {
+        var now, due, data;
+        return _regenerator().w(function (_context35) {
+          while (1) switch (_context35.n) {
+            case 0:
+              if (!running) {
+                _context35.n = 1;
+                break;
+              }
+              return _context35.a(2);
+            case 1:
+              now = new Date();
+              due = new Date(now);
+              due.setHours(20, 0, 0, 0); // מועד הגיבוי האחרון שכבר עבר
+              if (now < due) due.setDate(due.getDate() - 1);
+              if (!(Number(LS.get('gym-last-auto-backup-at', 0)) >= due.getTime())) {
+                _context35.n = 2;
+                break;
+              }
+              return _context35.a(2);
+            case 2:
+              running = true;
+              _context35.n = 3;
+              return getBackupTarget();
+            case 3:
+              if (_context35.v) {
+                _context35.n = 4;
+                break;
+              }
+              running = false;
+              return _context35.a(2);
+            case 4:
+              data = {
+                logs: LS.get('gym-logs', []),
+                notes: LS.get('gym-notes', {}),
+                images: LS.get('gym-images', {}),
+                videos: LS.get('gym-videos', {}),
+                settings: LS.get('gym-settings', {
+                  normalRest: 90,
+                  exerciseRest: 70,
+                  supersetRest: 60,
+                  warmupRest: 60
+                }),
+                sessionStart: LS.get('gym-session-start', null),
+                sessionEnd: LS.get('gym-session-end', null),
+                groupOrder: LS.get('gym-group-order', null),
+                lastWorkoutSec: LS.get('gym-last-workout-sec', 0),
+                showDetails: LS.get('gym-show-details', {}),
+                sessionDurations: LS.get('gym-session-durations', {}),
+                workoutNotes: LS.get('gym-workout-notes', {}),
+                instructors: LS.get('gym-instructors', []),
+                hiddenExercises: LS.get('gym-hidden-exercises', []),
+                bodyweightLog: LS.get('gym-bodyweight-log', []),
+                lastSummary: LS.get('gym-last-summary', null),
+                customNames: LS.get('gym-custom-names', {}),
+                customHowTo: LS.get('gym-custom-howto', {})
+              }; // מסומן כבוצע רק אם נכתב בפועל; בלי הרשאת כתיבה ינסה שוב כל דקה, ויצליח אחרי אישור הגישה
+              triggerBackupDownload(data, true).then(function (ok) {
+                if (ok) LS.set('gym-last-auto-backup-at', now.getTime());
+              })["catch"](function () {})["finally"](function () {
+                running = false;
+              });
+            case 5:
+              return _context35.a(2);
+          }
+        }, _callee34);
+      }));
+      function doAutoBackup() {
+        return _doAutoBackup.apply(this, arguments);
+      }
+      return doAutoBackup;
+    }();
     doAutoBackup();
     var interval = setInterval(doAutoBackup, 60000);
     return function () {
@@ -12711,33 +12747,33 @@ function App() {
   // בודקת ומזכירה את מצב חיבור תיקיית FILING בכל "אימון חדש" — כדי שגילוי שהחיבור/ההרשאה
   // אינם תקינים יקרה מיד (ולא רק כשמנסים לשמור בסוף ומגלים שהגיבוי לא באמת נכתב).
   var checkFilingOnNewWorkout = /*#__PURE__*/function () {
-    var _checkFilingOnNewWorkout = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee33() {
+    var _checkFilingOnNewWorkout = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee35() {
       var granted;
-      return _regenerator().w(function (_context34) {
-        while (1) switch (_context34.n) {
+      return _regenerator().w(function (_context36) {
+        while (1) switch (_context36.n) {
           case 0:
             if (filingSupported) {
-              _context34.n = 1;
+              _context36.n = 1;
               break;
             }
-            return _context34.a(2);
+            return _context36.a(2);
           case 1:
             if (filingDirName) {
-              _context34.n = 2;
+              _context36.n = 2;
               break;
             }
-            showToast('לא מחוברת תיקיית FILING — האימון יישמר רק באפ. אפשר לחבר בניהול ← דוחות', true);
-            return _context34.a(2);
+            showToast('לא מחוברת תיקיית FILING — האימון יישמר רק באפ. אפשר לחבר בניהול ← דוחות וגיבויים', true);
+            return _context36.a(2);
           case 2:
-            _context34.n = 3;
+            _context36.n = 3;
             return ensureFilingPermission();
           case 3:
-            granted = _context34.v;
-            if (!granted) showToast('יש לאשר מחדש גישה לתיקיית FILING (בניהול ← דוחות)', true);
+            granted = _context36.v;
+            if (!granted) showToast('יש לאשר מחדש גישה לתיקיית FILING (בניהול ← דוחות וגיבויים)', true);
           case 4:
-            return _context34.a(2);
+            return _context36.a(2);
         }
-      }, _callee33);
+      }, _callee35);
     }));
     function checkFilingOnNewWorkout() {
       return _checkFilingOnNewWorkout.apply(this, arguments);
@@ -13496,10 +13532,10 @@ function App() {
         className: "font-black text-sky-700"
       }, b.weight, " \u05E7\u05F4\u05D2"));
     }))), /*#__PURE__*/React.createElement("button", {
-      onClick: /*#__PURE__*/_asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee34() {
-        var bw, steps, hadFailure, granted, ok, devRes, _t34;
-        return _regenerator().w(function (_context35) {
-          while (1) switch (_context35.p = _context35.n) {
+      onClick: /*#__PURE__*/_asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee36() {
+        var bw, steps, hadFailure, granted, ok, devRes, _t35;
+        return _regenerator().w(function (_context37) {
+          while (1) switch (_context37.p = _context37.n) {
             case 0:
               bw = parseFloat(summaryBW);
               if (!isNaN(bw) && bw > 0) {
@@ -13527,18 +13563,18 @@ function App() {
               hadFailure = false; // גיבוי ל-FILING — אם תיקייה מחוברת, מוודאים קודם הרשאה (תוך כדי לחיצת המשתמש הזו,
               // כדי לתפוס מקרה שההרשאה התאפסה מסיבה כלשהי, למשל אחרי שדרוג גרסה)
               if (!filingDirName) {
-                _context35.n = 8;
+                _context37.n = 8;
                 break;
               }
-              _context35.n = 1;
+              _context37.n = 1;
               return ensureFilingPermission();
             case 1:
-              granted = _context35.v;
+              granted = _context37.v;
               if (!granted) {
-                _context35.n = 3;
+                _context37.n = 3;
                 break;
               }
-              _context35.n = 2;
+              _context37.n = 2;
               return silentBackupToFiling({
                 logs: logs,
                 notes: notes,
@@ -13554,7 +13590,7 @@ function App() {
                 workoutNote: summaryNote
               });
             case 2:
-              ok = _context35.v;
+              ok = _context37.v;
               if (ok) {
                 setSummaryBackedUp(true);
                 steps.push('נשמר במכשיר וגם ב-FILING ✓');
@@ -13562,27 +13598,27 @@ function App() {
                 hadFailure = true;
                 steps.push('❌ הגיבוי ל-FILING נכשל');
               }
-              _context35.n = 4;
+              _context37.n = 4;
               break;
             case 3:
               hadFailure = true;
-              steps.push('❌ אין הרשאת גישה לתיקיית FILING — יש לאשר מחדש בניהול ← דוחות');
+              steps.push('❌ אין הרשאת גישה לתיקיית FILING — יש לאשר מחדש בניהול ← דוחות וגיבויים');
             case 4:
               if (!granted) {
-                _context35.n = 8;
+                _context37.n = 8;
                 break;
               }
-              _context35.p = 5;
-              _context35.n = 6;
+              _context37.p = 5;
+              _context37.n = 6;
               return exportDevNotesReportIfPending();
             case 6:
-              devRes = _context35.v;
+              devRes = _context37.v;
               if (devRes.exported) steps.push('דוח שיפורים יוצא');
-              _context35.n = 8;
+              _context37.n = 8;
               break;
             case 7:
-              _context35.p = 7;
-              _t34 = _context35.v;
+              _context37.p = 7;
+              _t35 = _context37.v;
               hadFailure = true;
               steps.push('❌ ייצוא דוח השיפורים נכשל');
             case 8:
@@ -13592,18 +13628,18 @@ function App() {
               }
               showToast(steps.join(' · '), hadFailure);
             case 9:
-              return _context35.a(2);
+              return _context37.a(2);
           }
-        }, _callee34, null, [[5, 7]]);
+        }, _callee36, null, [[5, 7]]);
       })),
       className: "w-full p-3 rounded-xl font-bold active:scale-95 ".concat(summarySaved ? 'text-slate-400 bg-slate-100' : 'text-white bg-blue-600')
     }, summarySaved ? 'נשמר' : 'שמור'), /*#__PURE__*/React.createElement("button", {
-      onClick: /*#__PURE__*/_asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee35() {
+      onClick: /*#__PURE__*/_asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee37() {
         var ok;
-        return _regenerator().w(function (_context36) {
-          while (1) switch (_context36.n) {
+        return _regenerator().w(function (_context38) {
+          while (1) switch (_context38.n) {
             case 0:
-              _context36.n = 1;
+              _context38.n = 1;
               return triggerBackupDownload({
                 logs: logs,
                 notes: notes,
@@ -13619,13 +13655,13 @@ function App() {
                 workoutNote: summaryNote
               }, false);
             case 1:
-              ok = _context36.v;
+              ok = _context38.v;
               showToast(ok ? backupStatusMsg('הגיבוי') : 'הגיבוי נכשל', !_lastFilingOk);
               if (ok) setSummaryBackedUp(true);
             case 2:
-              return _context36.a(2);
+              return _context38.a(2);
           }
-        }, _callee35);
+        }, _callee37);
       })),
       className: "w-full p-3 rounded-xl font-bold active:scale-95 flex items-center justify-center gap-2\n                                ".concat(summaryBackedUp ? 'text-slate-400 bg-slate-100 border border-slate-200' : summarySaved ? 'text-white bg-blue-600' : 'text-slate-400 bg-slate-100 border border-slate-200')
     }, /*#__PURE__*/React.createElement(Icon, {
@@ -13750,25 +13786,25 @@ function App() {
     className: "relative w-full bg-red-500 text-white text-[12px] font-black py-1.5 active:scale-[0.99]"
   }, "\u26A0 \u05EA\u05D9\u05E7\u05D9\u05D9\u05EA FILING \u05DC\u05D0 \u05DE\u05E7\u05D5\u05E9\u05E8\u05EA", filingSupported ? ' — לחץ לקישור' : ' (נשמר רק במכשיר)'), backupAgeDays() > 5 && logs.length > 0 && /*#__PURE__*/React.createElement("button", {
     onClick: (/*#__PURE__*/function () {
-      var _ref143 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee36(e) {
+      var _ref143 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee38(e) {
         var ok;
-        return _regenerator().w(function (_context37) {
-          while (1) switch (_context37.n) {
+        return _regenerator().w(function (_context39) {
+          while (1) switch (_context39.n) {
             case 0:
               e.stopPropagation();
               showToast('מגבה…');
-              _context37.n = 1;
+              _context39.n = 1;
               return triggerBackupDownload({}, false);
             case 1:
-              ok = _context37.v;
+              ok = _context39.v;
               setBackupBannerTick(function (t) {
                 return t + 1;
               });
               showToast(ok ? backupStatusMsg('הגיבוי') : 'הגיבוי נכשל', !_lastFilingOk);
             case 2:
-              return _context37.a(2);
+              return _context39.a(2);
           }
-        }, _callee36);
+        }, _callee38);
       }));
       return function (_x24) {
         return _ref143.apply(this, arguments);

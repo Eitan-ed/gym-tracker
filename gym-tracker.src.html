@@ -37,7 +37,7 @@
 <div id="root"></div>
 <script id="app-source" type="text/plain">
 const { useState, useEffect, useMemo, useCallback, memo } = React;
-const APP_VERSION = '10.67';
+const APP_VERSION = '10.68';
 // כל התאריכים בפורמט d.m.yy — בלי אפס מוביל ביום/חודש ושנה בשתי ספרות (27.4.26)
 (function(){
     const dOrig = Date.prototype.toLocaleDateString, sOrig = Date.prototype.toLocaleString;
@@ -2894,13 +2894,16 @@ try { navigator.storage && navigator.storage.persist && navigator.storage.persis
 // גיבוי המדיה רץ ברקע (עשרות MB) — לא מעכב את ההורדה ואת ההודעה, ולא רץ פעמיים במקביל
 let _mediaJob = null;
 const backupMediaInBackground = dir => { if (!_mediaJob) _mediaJob = backupMediaToDir(dir).finally(() => { _mediaJob = null; }); };
+// יעד הגיבוי: תיקיית FILING המחוברת; ספריית גיבוי נפרדת משמשת רק כשאין FILING
+const getBackupTarget = async () => (await IDB.get('filingDirHandle')) || _backupDirHandle;
 const writeBackupToDir = async (json, fname) => {
     _lastFilingErr = '';
-    if (!_backupDirHandle) return false;
     try {
-        const ok = await writeToDir(_backupDirHandle, json, fname);
+        const dir = await getBackupTarget();
+        if (!dir) return false;
+        const ok = await writeToDir(dir, json, fname);
         if (!ok) _lastFilingErr = 'אין הרשאת כתיבה';
-        else backupMediaInBackground(_backupDirHandle);
+        else backupMediaInBackground(dir);
         return ok;
     } catch (e) { _lastFilingErr = (e && (e.name || e.message)) || 'שגיאה'; return false; }
 };
@@ -2923,7 +2926,6 @@ const triggerBackupDownload = async (data, silent) => {
 // גיבוי שקט לתיקיית FILING בלבד — ללא הורדה מקומית וללא כל דיאלוג — לשימוש אוטומטי בלחיצת "שמור" בסיכום אימון.
 // בניגוד ל-triggerBackupDownload (שתמיד מוריד עותק מקומי בכוונה), הפונקציה הזו לא נוגעת בהורדה כלל.
 const silentBackupToFiling = async (data) => {
-    if (!_backupDirHandle) return false;
     try {
         const payload = { ...data, _all: collectAllGymData() };
         const ok = await writeBackupToDir(JSON.stringify(payload, null, 2), backupFileName());
@@ -2937,7 +2939,8 @@ const triggerBackupRestore = async () => {
     if (window.showOpenFilePicker) {
         try {
             const opts = { types: [{ description: 'JSON', accept: { 'application/json': ['.json'] } }], multiple: false };
-            if (_backupDirHandle) opts.startIn = _backupDirHandle;
+            const startDir = await getBackupTarget();
+            if (startDir) opts.startIn = startDir;
             const [fh] = await window.showOpenFilePicker(opts);
             const file = await fh.getFile();
             return file; // לא משנים את תיקיית היעד של הגיבויים — השחזור יכול להיות מכל מקום
@@ -3113,7 +3116,6 @@ const ManageView = ({ logs, notes, images, videos, settings, sessionStartTime, s
     }, []);
     const scrollRef = React.useRef(null);
     const exerciseSectionRef = React.useRef(null);
-    const backupRef    = React.useRef(null);
     const settingsRef  = React.useRef(null);
     const historyRef   = React.useRef(null);
     const musicRef     = React.useRef(null);
@@ -3122,7 +3124,7 @@ const ManageView = ({ logs, notes, images, videos, settings, sessionStartTime, s
     const devNotesRef = React.useRef(null);
     const casualRef = React.useRef(null);
     const [casualEdit, setCasualEdit] = useState(null); // {id|null, name, exIds:[]}
-    const sectionRefs  = { casual: casualRef, exercises: exerciseSectionRef, backup: backupRef, settings: settingsRef, history: historyRef, music: musicRef, instructors: instructorsRef, reports: reportsRef, devNotes: devNotesRef };
+    const sectionRefs  = { casual: casualRef, exercises: exerciseSectionRef, settings: settingsRef, history: historyRef, music: musicRef, instructors: instructorsRef, reports: reportsRef, devNotes: devNotesRef };
     React.useEffect(()=>{
         if (initialOpenSection && sectionRefs[initialOpenSection]) {
             setOpen(p => ({...p, [initialOpenSection]: true}));
@@ -3134,7 +3136,7 @@ const ManageView = ({ logs, notes, images, videos, settings, sessionStartTime, s
         }
     }, [initialOpenSection]);
     // ─── סידור אלפביתי (א"ב) של קטגוריות הניהול — אוטומטי בכל הוספת קטגוריה ───
-    const SECTION_TITLES = { casual:'אימונים מיוחדים', backup:'גיבוי ושחזור', settings:'הגדרות אימון', history:'היסטוריית אימונים', instructors:'שעות פתיחה ומדריכים', music:'מוזיקה', exercises:'תרגילים', reports:'דוחות', devNotes:'הערות לשיפור' };
+    const SECTION_TITLES = { casual:'אימונים מיוחדים', settings:'הגדרות אימון', history:'היסטוריית אימונים', instructors:'שעות פתיחה ומדריכים', music:'מוזיקה', exercises:'תרגילים', reports:'דוחות וגיבויים', devNotes:'הערות לשיפור' };
     const sectionOrder = Object.entries(SECTION_TITLES).sort((a,b)=>a[1].localeCompare(b[1],'he')).map(e=>e[0]);
     const ord = key => sectionOrder.indexOf(key);
     const toggleSection = key => {
@@ -3179,13 +3181,14 @@ const ManageView = ({ logs, notes, images, videos, settings, sessionStartTime, s
                         });
                         // שחזור אוטומטי של סרטונים ומוזיקה מתיקיית הגיבוי המחוברת (gym-media-backup), בלי צעד ידני נוסף
                         let mediaN = 0, needMedia = (data._all['gym-uploaded-video-ids'] || []).length > 0 || (data._all['gym-music-list'] || []).length > 0;
-                        if (_backupDirHandle) {
-                            try {
-                                let perm = await _backupDirHandle.queryPermission({ mode: 'read' });
-                                if (perm !== 'granted') perm = await _backupDirHandle.requestPermission({ mode: 'read' });
-                                if (perm === 'granted') mediaN = await restoreMediaFromDir(_backupDirHandle);
-                            } catch {}
-                        }
+                        try {
+                            const target = await getBackupTarget();
+                            if (target) {
+                                let perm = await target.queryPermission({ mode: 'read' });
+                                if (perm !== 'granted') perm = await target.requestPermission({ mode: 'read' });
+                                if (perm === 'granted') mediaN = await restoreMediaFromDir(target);
+                            }
+                        } catch {}
                         showToast(mediaN > 0 ? `הנתונים שוחזרו + ${mediaN} קבצי מדיה — טוען מחדש...` : (needMedia ? 'הנתונים שוחזרו. סרטונים/מוזיקה: השתמש ב"שחזור סרטונים ומוזיקה" ובחר gym-media-backup' : 'הנתונים שוחזרו — טוען מחדש...'), mediaN === 0 && needMedia);
                         setTimeout(() => location.reload(), needMedia && mediaN === 0 ? 3500 : 900);
                         return;
@@ -3240,52 +3243,6 @@ const ManageView = ({ logs, notes, images, videos, settings, sessionStartTime, s
                 <div className="absolute left-4"><DevNoteButton noteKey="page-manage" pageLabel={PAGE_NOTE_LABELS['page-manage']} devNotes={devNotes} devNotesDone={devNotesDone} onSaveDevNote={onSaveDevNote} /></div>
             </div>
             <div ref={scrollRef} className="flex-1 overflow-y-auto px-3 py-2 flex flex-col gap-1.5 no-scrollbar pb-32 relative">
-                {/* ── ג: גיבוי ושחזור ── */}
-                <section ref={backupRef} style={{order:ord('backup')}} className={`bg-white rounded-[1.4rem] shadow-sm border border-slate-100 overflow-hidden shrink-0 ${open.backup?'':''}`}>
-                    <button onClick={()=>toggleSection('backup')} className="w-full flex items-center justify-between px-4 py-2 active:bg-slate-50 shrink-0">
-                        <h3 className="text-[15px] font-black text-slate-800 flex items-center gap-2"><Icon name="Database" size={20} className="text-sky-500" /> גיבוי ושחזור</h3>
-                        <Icon name={open.backup?'ChevronUp':'ChevronDown'} size={18} className="text-slate-400" />
-                    </button>
-                    {open.backup && <div className="px-4 pb-3 grid grid-cols-2 gap-2 overflow-y-auto no-scrollbar flex-1">
-                        <button onClick={async()=>{try{const h=await window.showDirectoryPicker();await saveBackupDirHandle(h);setBackupDir(h.name);showToast('ספריית גיבוי נשמרה');}catch{}}}
-                            className="w-full flex items-center gap-2 bg-slate-50 p-2.5 rounded-2xl border border-slate-200 text-slate-600 active:scale-[0.98]">
-                            <div className="bg-slate-200 p-2 rounded-xl"><Icon name="FolderOpen" size={20} /></div>
-                            <div className="flex-1 text-right">
-                                <div className="font-black text-sm">ספריית גיבוי</div>
-                                <div className="text-[10px] font-bold opacity-70">{backupDir || 'לחץ לבחירת ספרייה'}</div>
-                            </div>
-                        </button>
-                        <button onClick={handleBackup} className="w-full flex items-center gap-2 bg-blue-50 p-2.5 rounded-2xl border border-blue-100 text-blue-700 active:scale-[0.98]">
-                            <div className="bg-blue-100 p-2 rounded-xl"><Icon name="Download" size={20} /></div>
-                            <div><div className="font-black text-xs">גיבוי נתונים</div></div>
-                        </button>
-                        {window.showOpenFilePicker ? (
-                            <button onClick={handleRestore} className="w-full flex items-center gap-2 bg-indigo-50 p-2.5 rounded-2xl border border-indigo-100 text-indigo-700 active:scale-[0.98]">
-                                <div className="bg-indigo-100 p-2 rounded-xl"><Icon name="Upload" size={20} /></div>
-                                <div><div className="font-black text-xs">שחזור נתונים</div></div>
-                            </button>
-                        ) : (
-                            <label className="w-full flex items-center gap-2 bg-indigo-50 p-2.5 rounded-2xl border border-indigo-100 text-indigo-700 cursor-pointer active:scale-[0.98]">
-                                <div className="bg-indigo-100 p-2 rounded-xl"><Icon name="Upload" size={20} /></div>
-                                <div><div className="font-black text-xs">שחזור נתונים</div></div>
-                                <input type="file" accept=".json" className="hidden" onChange={handleRestoreFallback} />
-                            </label>
-                        )}
-                        {window.showDirectoryPicker && (
-                            <button onClick={async ()=>{
-                                try {
-                                    const dir = await window.showDirectoryPicker();
-                                    const nm = await restoreMediaFromDir(dir);
-                                    if (nm > 0) { showToast(`שוחזרו ${nm} קבצי מדיה (סרטונים/מוזיקה) — טוען מחדש`); setTimeout(()=>location.reload(), 1800); }
-                                    else showToast('לא נמצאו קבצי מדיה בתיקייה שנבחרה', true);
-                                } catch {}
-                            }} className="w-full flex items-center gap-2 bg-indigo-50 p-2.5 rounded-2xl border border-indigo-100 text-indigo-700 active:scale-[0.98]">
-                                <div className="bg-indigo-100 p-2 rounded-xl"><Icon name="Upload" size={20} /></div>
-                                <div><div className="font-black text-xs">שחזור סרטונים ומוזיקה</div></div>
-                            </button>
-                        )}
-                    </div>}
-                </section>
                 {/* ── ה: הגדרות אימון ── */}
                 <section ref={settingsRef} style={{order:ord('settings')}} className={`bg-white rounded-[1.4rem] shadow-sm border border-slate-100 overflow-hidden shrink-0 ${open.settings?'':''}`}>
                     <button onClick={()=>toggleSection('settings')} className="w-full flex items-center justify-between px-4 py-2 active:bg-slate-50 shrink-0">
@@ -3718,7 +3675,7 @@ const ManageView = ({ logs, notes, images, videos, settings, sessionStartTime, s
                 {/* ── ד: דוחות ── */}
                 <section ref={reportsRef} style={{order:ord('reports')}} className={`bg-white rounded-[1.4rem] shadow-sm border border-slate-100 overflow-hidden shrink-0`}>
                     <button onClick={()=>toggleSection('reports')} className="w-full flex items-center justify-between px-4 py-2 active:bg-slate-50 shrink-0">
-                        <h3 className="text-[15px] font-black text-slate-800 flex items-center gap-2"><Icon name="Download" size={20} className="text-cyan-500" /> דוחות</h3>
+                        <h3 className="text-[15px] font-black text-slate-800 flex items-center gap-2"><Icon name="Database" size={20} className="text-cyan-500" /> דוחות וגיבויים</h3>
                         <Icon name={open.reports?'ChevronUp':'ChevronDown'} size={18} className="text-slate-400" />
                     </button>
                     {open.reports && <div className="px-4 pb-3 space-y-1">
@@ -3904,6 +3861,7 @@ ${markImplemented(t)}\n\n`; });
                                         ייצוא אוט׳ לתיקייה לא נתמך בדפדפן זה
                                     </div>
                                 )}
+                                <h4 className="text-xs font-black text-slate-500 px-1 pb-1">דוחות</h4>
                                 <div className="grid grid-cols-2 gap-2 mb-2">
                                     <button onClick={generateExerciseListReport} className="flex items-center justify-center gap-2 bg-indigo-50 border-indigo-200 text-indigo-700 p-2.5 rounded-2xl border active:scale-[0.98] min-w-0">
                                         <Icon name="Dumbbell" size={18} /><span className="font-black text-sm">רשימת תרגילים</span>
@@ -3938,6 +3896,45 @@ ${markImplemented(t)}\n\n`; });
                                         <span className="font-black text-[12px] leading-tight text-center">{label}</span>
                                     </button>
                                 ))}
+                                </div>
+                                <h4 className="text-xs font-black text-slate-500 px-1 pt-3 pb-1">גיבוי ושחזור</h4>
+                                <div className="grid grid-flow-col auto-cols-fr gap-2 mb-1">
+                                    <button onClick={handleBackup} className="flex flex-col items-center gap-1 bg-slate-50 border-slate-200 text-slate-700 py-2 px-1 rounded-2xl border active:scale-[0.98] min-w-0">
+                                        <Icon name="Download" size={18} />
+                                        <span className="font-black text-[12px] leading-tight text-center">גיבוי נתונים</span>
+                                    </button>
+                                    {window.showOpenFilePicker ? (
+                                        <button onClick={handleRestore} className="flex flex-col items-center gap-1 bg-slate-50 border-slate-200 text-slate-700 py-2 px-1 rounded-2xl border active:scale-[0.98] min-w-0">
+                                            <Icon name="Upload" size={18} />
+                                        <span className="font-black text-[12px] leading-tight text-center">שחזור נתונים</span>
+                                        </button>
+                                    ) : (
+                                        <label className="flex flex-col items-center gap-1 bg-slate-50 border-slate-200 text-slate-700 py-2 px-1 rounded-2xl border active:scale-[0.98] min-w-0 cursor-pointer">
+                                            <Icon name="Upload" size={18} />
+                                        <span className="font-black text-[12px] leading-tight text-center">שחזור נתונים</span>
+                                            <input type="file" accept=".json" className="hidden" onChange={handleRestoreFallback} />
+                                        </label>
+                                    )}
+                                    {window.showDirectoryPicker && (
+                                        <button onClick={async ()=>{
+                                            try {
+                                                const dir = await window.showDirectoryPicker();
+                                                const nm = await restoreMediaFromDir(dir);
+                                                if (nm > 0) { showToast(`שוחזרו ${nm} קבצי מדיה (סרטונים/מוזיקה) — טוען מחדש`); setTimeout(()=>location.reload(), 1800); }
+                                                else showToast('לא נמצאו קבצי מדיה בתיקייה שנבחרה', true);
+                                            } catch {}
+                                        }} className="flex flex-col items-center gap-1 bg-slate-50 border-slate-200 text-slate-700 py-2 px-1 rounded-2xl border active:scale-[0.98] min-w-0">
+                                            <Icon name="Upload" size={18} />
+                                        <span className="font-black text-[12px] leading-tight text-center">שחזור סרטונים ומוזיקה</span>
+                                        </button>
+                                    )}
+                                    {/* ספריית גיבוי נפרדת רלוונטית רק כשאין תיקיית FILING מחוברת */}
+                                    {window.showDirectoryPicker && !filingDirName && (
+                                        <button onClick={async()=>{try{const h=await window.showDirectoryPicker();await saveBackupDirHandle(h);setBackupDir(h.name);showToast('ספריית גיבוי נשמרה');}catch{}}} className="flex flex-col items-center gap-1 bg-slate-50 border-slate-200 text-slate-700 py-2 px-1 rounded-2xl border active:scale-[0.98] min-w-0">
+                                            <Icon name="Database" size={18} />
+                                            <span className="font-black text-[12px] leading-tight text-center">{backupDir ? `ספריית גיבוי: ${backupDir}` : 'ספריית גיבוי'}</span>
+                                        </button>
+                                    )}
                                 </div>
                             </>);
                         })()}
@@ -4163,7 +4160,7 @@ const HamburgerMenu = memo(({ onNavigate, currentView, hasActiveRest=false, rest
     };
     const [manageExpanded, setManageExpanded] = useState(false);
     const manageSubs = [
-        { key:'backup',      label:'גיבוי ושחזור',      icon:'Database',     color:'text-sky-500' },
+        { key:'reports',     label:'דוחות וגיבויים',     icon:'Database',     color:'text-cyan-500' },
         { key:'settings',    label:'הגדרות אימון',      icon:'Settings',     color:'text-orange-500' },
         { key:'history',     label:'היסטוריית אימונים',  icon:'History',      color:'text-teal-500' },
         { key:'instructors', label:'שעות פתיחה ומדריכים',            icon:'BookOpen',     color:'text-rose-500' },
@@ -4836,16 +4833,18 @@ function App() {
         }
     },[workoutSec, workoutStartTime]);
 
-    // טעינת ספריית גיבוי שמורה + גיבוי אוטומטי בשעה 20:00
+    // טעינת ספריית גיבוי שמורה + גיבוי אוטומטי ל-FILING בשעה 20:00 (ואם האפ היה סגור — בפתיחה הבאה)
     useEffect(()=>{
         loadBackupDirHandle();
-        const doAutoBackup = () => {
+        let running = false;
+        const doAutoBackup = async () => {
+            if (running) return;
             const now = new Date();
-            const today = now.toDateString();
-            const lastDate = LS.get('gym-last-backup-date', '');
-            if (lastDate === today) return;
-            if (now.getHours() < 20) return;
-            if (!_backupDirHandle) return;
+            const due = new Date(now); due.setHours(20, 0, 0, 0); // מועד הגיבוי האחרון שכבר עבר
+            if (now < due) due.setDate(due.getDate() - 1);
+            if (Number(LS.get('gym-last-auto-backup-at', 0)) >= due.getTime()) return;
+            running = true;
+            if (!(await getBackupTarget())) { running = false; return; }
             const data = {
                 logs:          LS.get('gym-logs',           []),
                 notes:         LS.get('gym-notes',          {}),
@@ -4866,7 +4865,8 @@ function App() {
                 customNames:     LS.get('gym-custom-names',     {}),
                 customHowTo:     LS.get('gym-custom-howto',     {})
             };
-            triggerBackupDownload(data, true).then(ok => { if (ok) LS.set('gym-last-backup-date', today); });
+            // מסומן כבוצע רק אם נכתב בפועל; בלי הרשאת כתיבה ינסה שוב כל דקה, ויצליח אחרי אישור הגישה
+            triggerBackupDownload(data, true).then(ok => { if (ok) LS.set('gym-last-auto-backup-at', now.getTime()); }).catch(() => {}).finally(() => { running = false; });
         };
         doAutoBackup();
         const interval = setInterval(doAutoBackup, 60000);
@@ -5573,11 +5573,11 @@ function App() {
     const checkFilingOnNewWorkout = async () => {
         if (!filingSupported) return;
         if (!filingDirName) {
-            showToast('לא מחוברת תיקיית FILING — האימון יישמר רק באפ. אפשר לחבר בניהול ← דוחות', true);
+            showToast('לא מחוברת תיקיית FILING — האימון יישמר רק באפ. אפשר לחבר בניהול ← דוחות וגיבויים', true);
             return;
         }
         const granted = await ensureFilingPermission();
-        if (!granted) showToast('יש לאשר מחדש גישה לתיקיית FILING (בניהול ← דוחות)', true);
+        if (!granted) showToast('יש לאשר מחדש גישה לתיקיית FILING (בניהול ← דוחות וגיבויים)', true);
     };
 
     // ─── לחיצה על "אימון חדש": תמיד שומרת קודם את משך הזמן שנמדד (בלי אובדן נתונים — הסטים עצמם
@@ -6006,7 +6006,7 @@ function App() {
                                         else { hadFailure = true; steps.push('❌ הגיבוי ל-FILING נכשל'); }
                                     } else {
                                         hadFailure = true;
-                                        steps.push('❌ אין הרשאת גישה לתיקיית FILING — יש לאשר מחדש בניהול ← דוחות');
+                                        steps.push('❌ אין הרשאת גישה לתיקיית FILING — יש לאשר מחדש בניהול ← דוחות וגיבויים');
                                     }
                                     // ייצוא דוח שיפורים — רק אם ההרשאה תקינה, ורק אם יש הערות חדשות שטרם טופלו
                                     if (granted) {
