@@ -37,7 +37,7 @@
 <div id="root"></div>
 <script id="app-source" type="text/plain">
 const { useState, useEffect, useMemo, useCallback, memo } = React;
-const APP_VERSION = '10.73';
+const APP_VERSION = '10.74';
 // כל התאריכים בפורמט d.m.yy — בלי אפס מוביל ביום/חודש ושנה בשתי ספרות (27.4.26)
 (function(){
     const dOrig = Date.prototype.toLocaleDateString, sOrig = Date.prototype.toLocaleString;
@@ -3856,7 +3856,7 @@ ${markImplemented(t)}\n\n`; });
                                     let lw = null; try { lw = JSON.parse(localStorage.getItem('gym-filing-last-write') || 'null'); } catch {}
                                     const permLost = !!filingDirName && !filingPermGranted;
                                     const lastFailed = !!filingDirName && !permLost && lw && !lw.ok;
-                                    const tone = !filingDirName ? 'red' : (permLost || lastFailed || !lw) ? 'amber' : 'emerald';
+                                    const tone = !filingDirName ? 'red' : (permLost || lastFailed) ? 'amber' : 'emerald';
                                     const box = { red:'bg-red-50 border-red-200', amber:'bg-amber-50 border-amber-200', emerald:'bg-emerald-50 border-emerald-200' }[tone];
                                     const txtc = { red:'text-red-700', amber:'text-amber-700', emerald:'text-emerald-700' }[tone];
                                     const when = lw ? new Date(lw.at).toLocaleString('he-IL', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' }) : '';
@@ -3864,12 +3864,10 @@ ${markImplemented(t)}\n\n`; });
                                     <div className={`mb-2 rounded-2xl px-3 py-2 border ${box}`}>
                                         <div className="flex items-center justify-between gap-2">
                                             <div className={`text-xs font-black min-w-0 ${txtc}`}>
-                                                <div>📁 תיקיית השמירה: {filingDirName ? `${filingDirName} (גוגל דרייב)` : 'לא מחוברת — הקבצים יורדים למכשיר בלבד'}</div>
-                                                {filingDirName && <div className="text-[11px] font-bold mt-0.5">
-                                                    {permLost ? '⚠ אין הרשאת כתיבה כרגע — יש לאשר גישה'
-                                                        : lastFailed ? `⚠ הכתיבה האחרונה נכשלה (${lw.err}) — ${when}`
-                                                        : lw ? `✓ נשמר לאחרונה: ${lw.file} · ${when}`
-                                                        : 'טרם נכתב קובץ בפועל'}
+                                                <div>{tone === 'emerald' ? `✓ גוגל דרייב מחובר — ${filingDirName}` : `📁 תיקיית השמירה: ${filingDirName ? `${filingDirName} (גוגל דרייב)` : 'לא מחוברת — הקבצים יורדים למכשיר בלבד'}`}</div>
+                                                {filingDirName && tone !== 'emerald' && <div className="text-[11px] font-bold mt-0.5">
+                                                    {permLost ? '⚠ אין הרשאת כתיבה כרגע — יש לעדכן הרשאה'
+                                                        : `⚠ הכתיבה האחרונה נכשלה (${lw.err}) — ${when}`}
                                                 </div>}
                                             </div>
                                             {permLost && (

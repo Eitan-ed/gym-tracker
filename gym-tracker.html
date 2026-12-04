@@ -65,7 +65,7 @@ var _React = React,
   useMemo = _React.useMemo,
   useCallback = _React.useCallback,
   memo = _React.memo;
-var APP_VERSION = '10.73';
+var APP_VERSION = '10.74';
 // כל התאריכים בפורמט d.m.yy — בלי אפס מוביל ביום/חודש ושנה בשתי ספרות (27.4.26)
 (function () {
   var dOrig = Date.prototype.toLocaleDateString,
@@ -9156,7 +9156,7 @@ var ManageView = function ManageView(_ref36) {
       } catch (_unused23) {}
       var permLost = !!filingDirName && !filingPermGranted;
       var lastFailed = !!filingDirName && !permLost && lw && !lw.ok;
-      var tone = !filingDirName ? 'red' : permLost || lastFailed || !lw ? 'amber' : 'emerald';
+      var tone = !filingDirName ? 'red' : permLost || lastFailed ? 'amber' : 'emerald';
       var box = {
         red: 'bg-red-50 border-red-200',
         amber: 'bg-amber-50 border-amber-200',
@@ -9179,9 +9179,9 @@ var ManageView = function ManageView(_ref36) {
         className: "flex items-center justify-between gap-2"
       }, /*#__PURE__*/React.createElement("div", {
         className: "text-xs font-black min-w-0 ".concat(txtc)
-      }, /*#__PURE__*/React.createElement("div", null, "\uD83D\uDCC1 \u05EA\u05D9\u05E7\u05D9\u05D9\u05EA \u05D4\u05E9\u05DE\u05D9\u05E8\u05D4: ", filingDirName ? "".concat(filingDirName, " (\u05D2\u05D5\u05D2\u05DC \u05D3\u05E8\u05D9\u05D9\u05D1)") : 'לא מחוברת — הקבצים יורדים למכשיר בלבד'), filingDirName && /*#__PURE__*/React.createElement("div", {
+      }, /*#__PURE__*/React.createElement("div", null, tone === 'emerald' ? "\u2713 \u05D2\u05D5\u05D2\u05DC \u05D3\u05E8\u05D9\u05D9\u05D1 \u05DE\u05D7\u05D5\u05D1\u05E8 \u2014 ".concat(filingDirName) : "\uD83D\uDCC1 \u05EA\u05D9\u05E7\u05D9\u05D9\u05EA \u05D4\u05E9\u05DE\u05D9\u05E8\u05D4: ".concat(filingDirName ? "".concat(filingDirName, " (\u05D2\u05D5\u05D2\u05DC \u05D3\u05E8\u05D9\u05D9\u05D1)") : 'לא מחוברת — הקבצים יורדים למכשיר בלבד')), filingDirName && tone !== 'emerald' && /*#__PURE__*/React.createElement("div", {
         className: "text-[11px] font-bold mt-0.5"
-      }, permLost ? '⚠ אין הרשאת כתיבה כרגע — יש לאשר גישה' : lastFailed ? "\u26A0 \u05D4\u05DB\u05EA\u05D9\u05D1\u05D4 \u05D4\u05D0\u05D7\u05E8\u05D5\u05E0\u05D4 \u05E0\u05DB\u05E9\u05DC\u05D4 (".concat(lw.err, ") \u2014 ").concat(when) : lw ? "\u2713 \u05E0\u05E9\u05DE\u05E8 \u05DC\u05D0\u05D7\u05E8\u05D5\u05E0\u05D4: ".concat(lw.file, " \xB7 ").concat(when) : 'טרם נכתב קובץ בפועל')), permLost && /*#__PURE__*/React.createElement("button", {
+      }, permLost ? '⚠ אין הרשאת כתיבה כרגע — יש לעדכן הרשאה' : "\u26A0 \u05D4\u05DB\u05EA\u05D9\u05D1\u05D4 \u05D4\u05D0\u05D7\u05E8\u05D5\u05E0\u05D4 \u05E0\u05DB\u05E9\u05DC\u05D4 (".concat(lw.err, ") \u2014 ").concat(when))), permLost && /*#__PURE__*/React.createElement("button", {
         onClick: connectFilingDir,
         className: "shrink-0 px-3 py-1.5 rounded-xl text-[11px] font-black active:scale-95 bg-amber-500 text-white"
       }, "\u05E2\u05D3\u05DB\u05DF \u05D4\u05E8\u05E9\u05D0\u05D4")), /*#__PURE__*/React.createElement("div", {
