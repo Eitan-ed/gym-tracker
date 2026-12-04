@@ -37,7 +37,7 @@
 <div id="root"></div>
 <script id="app-source" type="text/plain">
 const { useState, useEffect, useMemo, useCallback, memo } = React;
-const APP_VERSION = '10.72';
+const APP_VERSION = '10.73';
 // כל התאריכים בפורמט d.m.yy — בלי אפס מוביל ביום/חודש ושנה בשתי ספרות (27.4.26)
 (function(){
     const dOrig = Date.prototype.toLocaleDateString, sOrig = Date.prototype.toLocaleString;
@@ -3869,7 +3869,7 @@ ${markImplemented(t)}\n\n`; });
                                                     {permLost ? '⚠ אין הרשאת כתיבה כרגע — יש לאשר גישה'
                                                         : lastFailed ? `⚠ הכתיבה האחרונה נכשלה (${lw.err}) — ${when}`
                                                         : lw ? `✓ נשמר לאחרונה: ${lw.file} · ${when}`
-                                                        : 'טרם נכתב קובץ בפועל — לחץ "בדוק כתיבה"'}
+                                                        : 'טרם נכתב קובץ בפועל'}
                                                 </div>}
                                             </div>
                                             {permLost && (
@@ -4500,9 +4500,13 @@ function App() {
             // בפועל (saveTextFile וכו') מבקשת הרשאה מחדש לפני כתיבה בכל מקרה. כך החיבור "נשמר"
             // תמיד מבחינת המשתמש, גם אם צריך לאשר גישה מחדש בפעם הבאה שכותבים.
             filingDirRef.current = handle; setFilingDirName(handle.name);
+            // queryPermission לבדו אינו אמין (יכול לדווח granted כשהכתיבה בפועל נחסמת) — מאמתים בכתיבה אמיתית קטנה
             try {
                 const perm = await handle.queryPermission({ mode: 'readwrite' });
-                setFilingPermGranted(perm === 'granted');
+                if (perm !== 'granted') { setFilingPermGranted(false); return; }
+                const fh = await handle.getFileHandle('gym-filing-check.txt', { create: true });
+                const w = await fh.createWritable(); await w.write('gym-tracker filing link ok'); await w.close();
+                setFilingPermGranted(true);
             } catch { setFilingPermGranted(false); }
         })();
     }, [filingSupported]);
@@ -4786,6 +4790,7 @@ function App() {
         let lastErrAt = 0;
         const h = () => {
             let lw = null; try { lw = JSON.parse(localStorage.getItem('gym-filing-last-write') || 'null'); } catch {}
+            if (lw) setFilingPermGranted(!!lw.ok);
             if (!lw || /gym-dev-notes-current|history/i.test(lw.file || '')) return;
             if (lw.ok) showToast(`נשמר גם ב-FILING ✓ ${lw.file}`);
             else if (Date.now() - lastErrAt > 20000) { lastErrAt = Date.now(); showToast(`השמירה ל-FILING נכשלה (${lw.err}) — ${lw.file}`, true); }
