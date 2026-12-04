@@ -37,7 +37,7 @@
 <div id="root"></div>
 <script id="app-source" type="text/plain">
 const { useState, useEffect, useMemo, useCallback, memo } = React;
-const APP_VERSION = '10.68';
+const APP_VERSION = '10.69';
 // כל התאריכים בפורמט d.m.yy — בלי אפס מוביל ביום/חודש ושנה בשתי ספרות (27.4.26)
 (function(){
     const dOrig = Date.prototype.toLocaleDateString, sOrig = Date.prototype.toLocaleString;
@@ -440,6 +440,8 @@ function speakBelly(txt, rate=1.0) {
 // שם תרגיל לפי מזהה — לציון איזה טיימר מכריזים כשיש כמה במקביל
 const exById = id => { for (const g of exerciseGroups) for (const e of g.exercises) if (String(e.id) === String(id)) return e; return null; };
 const spokenNameById = id => { const ex = exById(id); return ex ? spokenName(ex) : ''; };
+// הקראה באמצע הטיימר: שם החלק בגוף בלבד (לא שם התרגיל) + מספר השניות שנותרו
+const spokenPartById = id => { for (const g of exerciseGroups) if (g.exercises.some(e => String(e.id) === String(id))) return String(g.category || '').replace('/', ' ') || spokenNameById(id); return spokenNameById(id); };
 // הכרזה קולית אחת לכל המערכת: [תרגיל N] משקל [חימום]
 let _lastSpoken = { key: '', t: 0 };
 function speakNextSet(info, label, cancel=false) {
@@ -1188,6 +1190,11 @@ function ExerciseEntryRow({ ex, logs, sessionStartTime, onSave, onFinish, isLast
     }, [warmupOpen, done.sW, done.s1, done.s2, sW.w, s1.w, s2.w, JSON.stringify(extraVals), visibleExtraNums.join(',')]);
     const handleSetSave = async (num, state, skipConfirm=false) => {
         const isDoneSet = num===1 ? done.s1 : num===2 ? done.s2 : doneExtra(num);
+        // שער סדר מרכזי לכל נתיבי השמירה (כפתור, גלגלת, יד-יד): חימום (אם פתוח) ← סט 1 ← סט 2 ← סט 3...
+        if (!isDoneSet && num >= 1) {
+            const prevOk = num===1 ? !(warmupOpen && !done.sW) : num===2 ? done.s1 : (num===3 ? done.s2 : doneExtra(num-1));
+            if (!prevOk) { flashOrderMsg(num===1 ? 'קודם לסגור את החימום (או להסיר אותו ב-X)' : `קודם לסגור את סט ${num-1}`); return; }
+        }
         const doSave = async () => {
             setIsSaving(true);
             try {
@@ -2437,15 +2444,17 @@ const DetailView = memo(function DetailView({ group, logs, notes, onSaveNote, im
                 // המסגרת אחת בלבד בכל המניפה (סרט + שורת "בעבודה") — על התרגיל שנשאר לו הכי מעט זמן
                 allGroups.forEach(g => { if (isGroupDoneHere(g) || skippedGroups.includes(g.id)) return; const r = rtOfBelow(g); if (r > 0 && r < ringBestRt) { ringBestRt = r; ringBestId = g.id; } });
                 // ספירת התקדמות: תרגיל שהסתיים נספר כבוצע; תרגיל שדולג לא נספר כבוצע ולא כנותר
-                const doneCountF = allGroups.filter(g => isGroupDoneHere(g) && !isSkipG(g)).length;
-                const leftCountF = allGroups.filter(g => !isGroupDoneHere(g) && !isSkipG(g)).length;
-                const skipCountF = allGroups.length - doneCountF - leftCountF;
+                // סופרים תרגילים שלמים (סט 1 + סט 2 = תרגיל אחד), בלי תרגילים שדולגו; מוסתרים כבר אינם ב-allGroups
+                const exCountG = g => g.exercises.length;
+                const doneCountF = allGroups.filter(g => isGroupDoneHere(g) && !isSkipG(g)).reduce((n,g)=>n+exCountG(g),0);
+                const leftCountF = allGroups.filter(g => !isGroupDoneHere(g) && !isSkipG(g)).reduce((n,g)=>n+exCountG(g),0);
+                const skipCountF = allGroups.filter(g => isSkipG(g)).reduce((n,g)=>n+exCountG(g),0);
                 return (<>
                     <div data-ex-counter className="mt-3 text-center text-[14px] font-black text-slate-700">
                         {leftCountF === 0 ? 'לא נשארו תרגילים'
-                            : leftCountF === 1 ? <>עוד תרגיל <span className="text-red-600 text-[17px]">1</span></>
-                            : <>עוד <span className="text-red-600 text-[17px]">{leftCountF}</span> תרגילים</>}
-                        <span className="text-[11px] font-bold text-slate-500 mr-2">(בוצעו {doneCountF} מתוך {allGroups.length}{skipCountF > 0 ? ` · דולגו ${skipCountF}` : ''})</span>
+                            : leftCountF === 1 ? <>עוד תרגיל <span className="text-red-600 text-[28px] leading-none">1</span></>
+                            : <>עוד <span className="text-red-600 text-[28px] leading-none">{leftCountF}</span> תרגילים</>}
+                        <span className="text-[11px] font-bold text-slate-500 mr-2">(בוצעו {doneCountF} מתוך {doneCountF + leftCountF}{skipCountF > 0 ? ` · דולגו ${skipCountF}` : ''})</span>
                     </div>
                     <div className="mt-1 rounded-[1.6rem] border-2 border-slate-300 px-1 pt-2 pb-1"
                          style={{background:'#f1f5f9', boxShadow:'0 1px 3px rgba(15,23,42,0.08)'}}>
@@ -4529,13 +4538,30 @@ function App() {
         if (lastSyncedRef.current[fname] === txt) return true; // אותו תוכן כבר נכתב — לא כותבים שוב
         try {
             let perm = await filingDirRef.current.queryPermission({ mode: 'readwrite' });
-            if (perm !== 'granted') perm = await filingDirRef.current.requestPermission({ mode: 'readwrite' });
-            if (perm !== 'granted') return false;
+            if (perm !== 'granted') { try { perm = await filingDirRef.current.requestPermission({ mode: 'readwrite' }); } catch {} }
+            if (perm !== 'granted') { pendingFilingSyncRef.current = true; setFilingPermGranted(false); return false; }
             await writeFileSafe(filingDirRef.current, fname, txt);
             lastSyncedRef.current[fname] = txt;
+            setFilingPermGranted(true);
             return true;
-        } catch { return false; }
+        } catch { pendingFilingSyncRef.current = true; return false; }
     };
+    // כתיבה ברקע (בלי לחיצה) נחסמת כשהדפדפן מאפס את הרשאת התיקייה אחרי טעינה מחדש — לכן הכתיבה נשמרת
+    // כ"ממתינה", ובלחיצה הבאה בכל מקום באפליקציה (שמהווה user gesture) מאשרים הרשאה וכותבים את קובץ ההערות
+    const pendingFilingSyncRef = React.useRef(false);
+    const retryDevNotesSyncRef = React.useRef(null);
+    useEffect(() => {
+        const onGesture = async () => {
+            if (!pendingFilingSyncRef.current || !filingDirRef.current) return;
+            pendingFilingSyncRef.current = false;
+            const ok = await ensureFilingPermission();
+            if (ok) { lastSyncedRef.current = {}; retryDevNotesSyncRef.current && retryDevNotesSyncRef.current(); }
+            else pendingFilingSyncRef.current = true;
+        };
+        document.addEventListener('click', onGesture, true);
+        document.addEventListener('touchend', onGesture, true);
+        return () => { document.removeEventListener('click', onGesture, true); document.removeEventListener('touchend', onGesture, true); };
+    }, []);
     // כתיבה אוטומטית של קובץ הערות-שיפור עדכני (שם קבוע) בכל שינוי — בלי צורך בייצוא ידני
     const nameOfNoteKey = (exId) => {
         if (PAGE_NOTE_LABELS[exId]) return PAGE_NOTE_LABELS[exId];
@@ -4784,6 +4810,7 @@ function App() {
         }).catch(()=>{});
     },[]);
     useEffect(()=>{ syncDevNotesFile(devNotes, devNotesDone); },[devNotes, devNotesDone, filingDirName, implTick]);
+    retryDevNotesSyncRef.current = () => syncDevNotesFile(LS.get('gym-dev-notes',{}), LS.get('gym-dev-notes-done',{}));
     // הודעה אחרי עדכון גרסה — כדי לדעת שהגרסה החדשה אכן נטענה
     // באנר ירוק קבוע (עד לחיצה) — נשאר גם אם הדף נטען מחדש פעם נוספת אחרי העדכון
     const [updBanner, setUpdBanner] = useState(() => LS.get('gym-update-pending', null) === APP_VERSION);
@@ -4970,7 +4997,7 @@ function App() {
             if (doWarning) {
                 playWarningBeep();
                 if (window.speechSynthesis) {
-                    const u = new SpeechSynthesisUtterance(Object.keys(cur).length > 1 ? (spokenNameById(warnId) + ' עשרים') : 'עשרים');
+                    const u = new SpeechSynthesisUtterance((spokenPartById(warnId) + ' עשרים').trim());
                     u.lang = 'he-IL'; u.rate = 1.2; u.volume = 1.0;
                     window.speechSynthesis.speak(u);
                 }
@@ -6120,7 +6147,7 @@ function App() {
                 </button>
             )}
             {backupAgeDays() > 5 && logs.length > 0 && (
-                <button onClick={async e=>{ e.stopPropagation(); showToast('מגבה…'); const ok = await triggerBackupDownload({}, false); setBackupBannerTick(t=>t+1); showToast(ok ? backupStatusMsg('הגיבוי') : 'הגיבוי נכשל', !_lastFilingOk); }}
+                <button onClick={async e=>{ e.stopPropagation(); showToast('מגבה…'); let ok = false; try { ok = await triggerBackupDownload({}, false); } catch (err) { _lastFilingErr = (err && (err.name || err.message)) || 'שגיאה'; } setBackupBannerTick(t=>t+1); showToast(ok ? backupStatusMsg('הגיבוי') : `הגיבוי נכשל${_lastFilingErr ? ' — ' + _lastFilingErr : ''}`, !ok || !_lastFilingOk); }}
                     className="relative w-full bg-amber-500 text-slate-900 text-[12px] font-black py-1.5 active:scale-[0.99]">
                     ⚠ {backupAgeDays() === Infinity ? 'עדיין לא בוצע גיבוי' : `לא בוצע גיבוי ${Math.floor(backupAgeDays())} ימים`} — לחץ לגיבוי עכשיו
                 </button>
