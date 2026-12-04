@@ -37,7 +37,7 @@
 <div id="root"></div>
 <script id="app-source" type="text/plain">
 const { useState, useEffect, useMemo, useCallback, memo } = React;
-const APP_VERSION = '10.70';
+const APP_VERSION = '10.71';
 // כל התאריכים בפורמט d.m.yy — בלי אפס מוביל ביום/חודש ושנה בשתי ספרות (27.4.26)
 (function(){
     const dOrig = Date.prototype.toLocaleDateString, sOrig = Date.prototype.toLocaleString;
@@ -3111,6 +3111,8 @@ const ManageView = ({ logs, notes, images, videos, settings, sessionStartTime, s
     const [editInstId, setEditInstId] = useState(null);
     const [editingCategoryId, setEditingCategoryId] = useState(null); // group.id שכרגע עורכים לו קטגוריה
     const [, setFilingWriteTick] = useState(0);
+    const [filingChecking, setFilingChecking] = useState(false);
+    const [filingCheckMsg, setFilingCheckMsg] = useState(null);
     useEffect(() => { const h = () => setFilingWriteTick(t => t + 1); window.addEventListener('gym-filing-write', h); return () => window.removeEventListener('gym-filing-write', h); }, []);
     const [categoryDraft, setCategoryDraft] = useState('');
     const [categoryDraftOther, setCategoryDraftOther] = useState('');
@@ -3861,9 +3863,24 @@ ${markImplemented(t)}\n\n`; });
                                     const txtc = { red:'text-red-700', amber:'text-amber-700', emerald:'text-emerald-700' }[tone];
                                     const when = lw ? new Date(lw.at).toLocaleString('he-IL', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' }) : '';
                                     const checkWrite = async () => {
-                                        if (!(await ensureFilingPermission())) { showToast('אין הרשאת כתיבה לתיקייה — יש לאשר גישה', true); return; }
-                                        let ok = false; _lastFilingErr = ''; try { const dh = await IDB.get('filingDirHandle'); ok = !!dh && await writeFileSafe(dh, 'gym-filing-check.txt', `בדיקת כתיבה ${new Date().toLocaleString('he-IL')}`); } catch (e) { _lastFilingErr = (e && (e.name || e.message)) || 'שגיאה'; }
-                                        showToast(ok ? `הכתיבה לתיקיית ${filingDirName} עובדת ✓ (נשמר gym-filing-check.txt)` : `הכתיבה נכשלה${filingFailText ? ' — ' + filingFailText() : ''}`, !ok);
+                                        if (filingChecking) return;
+                                        setFilingChecking(true); setFilingCheckMsg({ ok:null, t:'בודק כתיבה לתיקייה…' });
+                                        showToast('בודק כתיבה לתיקייה…');
+                                        let ok = false, why = '';
+                                        try {
+                                            if (!ensureFilingPermission) throw new Error('אין פונקציית הרשאה');
+                                            const granted = await ensureFilingPermission();
+                                            if (!granted) { why = 'אין הרשאת כתיבה — יש ללחוץ "אשר גישה"'; }
+                                            else {
+                                                const dh = await IDB.get('filingDirHandle');
+                                                if (!dh) why = 'התיקייה לא זכורה — יש לחבר מחדש';
+                                                else { await writeFileSafe(dh, 'gym-filing-check.txt', `בדיקת כתיבה ${new Date().toLocaleString('he-IL')}`); ok = true; }
+                                            }
+                                        } catch (e) { why = (e && (e.name || e.message)) || 'שגיאה'; }
+                                        setFilingChecking(false);
+                                        const msg = ok ? `✓ הכתיבה לתיקיית ${filingDirName} עובדת — נשמר gym-filing-check.txt` : `✗ הכתיבה נכשלה — ${why}`;
+                                        setFilingCheckMsg({ ok, t: msg });
+                                        showToast(msg, !ok);
                                     };
                                     return (
                                     <div className={`mb-2 rounded-2xl px-3 py-2 border ${box}`}>
@@ -3882,9 +3899,10 @@ ${markImplemented(t)}\n\n`; });
                                                     className="shrink-0 px-3 py-1.5 rounded-xl text-[11px] font-black active:scale-95 bg-amber-500 text-white">אשר גישה</button>
                                             )}
                                         </div>
+                                        {filingCheckMsg && <div role="status" className={`mt-2 px-3 py-1.5 rounded-xl text-[12px] font-black border ${filingCheckMsg.ok === null ? 'bg-blue-50 border-blue-200 text-blue-700 animate-pulse' : filingCheckMsg.ok ? 'bg-emerald-100 border-emerald-300 text-emerald-800' : 'bg-red-100 border-red-300 text-red-700'}`}>{filingCheckMsg.t}</div>}
                                         <div className="flex gap-2 mt-2">
                                             <button onClick={connectFilingDir} className="px-3 py-1.5 rounded-xl text-[11px] font-black active:scale-95 bg-emerald-600 text-white">{filingDirName ? 'שנה תיקייה' : 'חבר תיקיית FILING'}</button>
-                                            {filingDirName && <button onClick={checkWrite} className="px-3 py-1.5 rounded-xl text-[11px] font-black active:scale-95 bg-white text-slate-700 border border-slate-300">בדוק כתיבה</button>}
+                                            {filingDirName && <button onClick={checkWrite} disabled={filingChecking} className={`px-3 py-1.5 rounded-xl text-[11px] font-black active:scale-90 transition-transform border ${filingChecking ? 'bg-blue-100 text-blue-700 border-blue-300 animate-pulse' : 'bg-white text-slate-700 border-slate-300'}`}>{filingChecking ? '⏳ בודק…' : 'בדוק כתיבה'}</button>}
                                             {filingDirName && <button onClick={disconnectFilingDir} className="px-3 py-1.5 rounded-xl text-[11px] font-black active:scale-95 bg-white text-red-500 border border-red-200">נתק</button>}
                                         </div>
                                     </div>
