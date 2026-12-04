@@ -37,7 +37,7 @@
 <div id="root"></div>
 <script id="app-source" type="text/plain">
 const { useState, useEffect, useMemo, useCallback, memo } = React;
-const APP_VERSION = '10.69';
+const APP_VERSION = '10.70';
 // כל התאריכים בפורמט d.m.yy — בלי אפס מוביל ביום/חודש ושנה בשתי ספרות (27.4.26)
 (function(){
     const dOrig = Date.prototype.toLocaleDateString, sOrig = Date.prototype.toLocaleString;
@@ -2861,12 +2861,15 @@ const writeFileSafe = (dir, fname, data, { append = false, bom = true } = {}) =>
         if (!size) throw new Error('empty-file');
         return true;
     };
+    // תיעוד תוצאת הכתיבה האחרונה בפועל — כדי שמסך "דוחות וגיבויים" יציג מה באמת נשמר ומתי, ולא רק "מחובר"
+    const noteWrite = (ok, err) => { try { localStorage.setItem('gym-filing-last-write', JSON.stringify({ at: Date.now(), file: fname, ok, err: ok ? '' : ((err && (err.name || err.message)) || 'שגיאה') })); window.dispatchEvent(new Event('gym-filing-write')); } catch {} };
     const run = async () => {
         let lastErr;
         for (let i = 0; i < 3; i++) {
-            try { return await withTimeout(attempt(append && i === 0), 15000); }
+            try { const r = await withTimeout(attempt(append && i === 0), 15000); noteWrite(true); return r; }
             catch (e) { lastErr = e; if (e && e.name === 'TimeoutError') break; await new Promise(r => setTimeout(r, 300 * (i + 1))); }
         }
+        noteWrite(false, lastErr);
         throw lastErr;
     };
     const next = (_fileQueues[fname] || Promise.resolve()).catch(() => {}).then(run);
@@ -3107,6 +3110,8 @@ const ManageView = ({ logs, notes, images, videos, settings, sessionStartTime, s
     const [histExpandedDate, setHistExpandedDate] = useState(null);
     const [editInstId, setEditInstId] = useState(null);
     const [editingCategoryId, setEditingCategoryId] = useState(null); // group.id שכרגע עורכים לו קטגוריה
+    const [, setFilingWriteTick] = useState(0);
+    useEffect(() => { const h = () => setFilingWriteTick(t => t + 1); window.addEventListener('gym-filing-write', h); return () => window.removeEventListener('gym-filing-write', h); }, []);
     const [categoryDraft, setCategoryDraft] = useState('');
     const [categoryDraftOther, setCategoryDraftOther] = useState('');
     // ─── מצב סידור תרגילים בניהול: טיוטה מקומית שמוזזת בחצים ונשמרת ל-groupOrder רק בלחיצה על "שמור סדר" ───
@@ -3847,24 +3852,44 @@ ${markImplemented(t)}\n\n`; });
                                 });
                             };
                             return (<>
-                                {filingSupported ? (
-                                    <div className={`mb-2 rounded-2xl px-3 py-2 flex items-center justify-between gap-2 border ${filingDirName && !filingPermGranted ? 'bg-amber-50 border-amber-200' : 'bg-emerald-50 border-emerald-200'}`}>
-                                        <div className={`text-xs font-black min-w-0 truncate ${filingDirName && !filingPermGranted ? 'text-amber-700' : 'text-emerald-700'}`}>
-                                            {!filingDirName ? 'ייצוא אוט׳ לא מחובר — דוחות יורדו כרגיל'
-                                                : `ייצוא אוט׳ לתיקיית ${filingDirName} בגוגל דרייב${filingPermGranted ? '' : ' — יש לאשר גישה'}`}
+                                {filingSupported ? ((() => {
+                                    let lw = null; try { lw = JSON.parse(localStorage.getItem('gym-filing-last-write') || 'null'); } catch {}
+                                    const permLost = !!filingDirName && !filingPermGranted;
+                                    const lastFailed = !!filingDirName && !permLost && lw && !lw.ok;
+                                    const tone = !filingDirName ? 'red' : (permLost || lastFailed || !lw) ? 'amber' : 'emerald';
+                                    const box = { red:'bg-red-50 border-red-200', amber:'bg-amber-50 border-amber-200', emerald:'bg-emerald-50 border-emerald-200' }[tone];
+                                    const txtc = { red:'text-red-700', amber:'text-amber-700', emerald:'text-emerald-700' }[tone];
+                                    const when = lw ? new Date(lw.at).toLocaleString('he-IL', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' }) : '';
+                                    const checkWrite = async () => {
+                                        if (!(await ensureFilingPermission())) { showToast('אין הרשאת כתיבה לתיקייה — יש לאשר גישה', true); return; }
+                                        let ok = false; _lastFilingErr = ''; try { const dh = await IDB.get('filingDirHandle'); ok = !!dh && await writeFileSafe(dh, 'gym-filing-check.txt', `בדיקת כתיבה ${new Date().toLocaleString('he-IL')}`); } catch (e) { _lastFilingErr = (e && (e.name || e.message)) || 'שגיאה'; }
+                                        showToast(ok ? `הכתיבה לתיקיית ${filingDirName} עובדת ✓ (נשמר gym-filing-check.txt)` : `הכתיבה נכשלה${filingFailText ? ' — ' + filingFailText() : ''}`, !ok);
+                                    };
+                                    return (
+                                    <div className={`mb-2 rounded-2xl px-3 py-2 border ${box}`}>
+                                        <div className="flex items-center justify-between gap-2">
+                                            <div className={`text-xs font-black min-w-0 ${txtc}`}>
+                                                <div>📁 תיקיית השמירה: {filingDirName ? `${filingDirName} (גוגל דרייב)` : 'לא מחוברת — הקבצים יורדים למכשיר בלבד'}</div>
+                                                {filingDirName && <div className="text-[11px] font-bold mt-0.5">
+                                                    {permLost ? '⚠ אין הרשאת כתיבה כרגע — יש לאשר גישה'
+                                                        : lastFailed ? `⚠ הכתיבה האחרונה נכשלה (${lw.err}) — ${when}`
+                                                        : lw ? `✓ נשמר לאחרונה: ${lw.file} · ${when}`
+                                                        : 'טרם נכתב קובץ בפועל — לחץ "בדוק כתיבה"'}
+                                                </div>}
+                                            </div>
+                                            {permLost && (
+                                                <button onClick={()=>ensureFilingPermission&&ensureFilingPermission().then(ok=>showToast(ok?'הגישה אושרה':'הגישה לא אושרה', !ok))}
+                                                    className="shrink-0 px-3 py-1.5 rounded-xl text-[11px] font-black active:scale-95 bg-amber-500 text-white">אשר גישה</button>
+                                            )}
                                         </div>
-                                        {filingDirName && !filingPermGranted ? (
-                                            <button onClick={()=>ensureFilingPermission&&ensureFilingPermission().then(ok=>showToast(ok?'הגישה אושרה':'הגישה לא אושרה', !ok))}
-                                                className="shrink-0 px-3 py-1.5 rounded-xl text-[11px] font-black active:scale-95 bg-amber-500 text-white">
-                                                אשר גישה
-                                            </button>
-                                        ) : (
-                                            <button onClick={filingDirName ? disconnectFilingDir : connectFilingDir}
-                                                className={`shrink-0 px-3 py-1.5 rounded-xl text-[11px] font-black active:scale-95 ${filingDirName ? 'bg-white text-red-500 border border-red-200' : 'bg-emerald-600 text-white'}`}>
-                                                {filingDirName ? 'נתק' : 'חבר תיקיית FILING'}
-                                            </button>
-                                        )}
+                                        <div className="flex gap-2 mt-2">
+                                            <button onClick={connectFilingDir} className="px-3 py-1.5 rounded-xl text-[11px] font-black active:scale-95 bg-emerald-600 text-white">{filingDirName ? 'שנה תיקייה' : 'חבר תיקיית FILING'}</button>
+                                            {filingDirName && <button onClick={checkWrite} className="px-3 py-1.5 rounded-xl text-[11px] font-black active:scale-95 bg-white text-slate-700 border border-slate-300">בדוק כתיבה</button>}
+                                            {filingDirName && <button onClick={disconnectFilingDir} className="px-3 py-1.5 rounded-xl text-[11px] font-black active:scale-95 bg-white text-red-500 border border-red-200">נתק</button>}
+                                        </div>
                                     </div>
+                                    );
+                                })()
                                 ) : (
                                     <div className="mb-2 bg-slate-50 border border-slate-200 rounded-2xl px-3 py-2 text-[11px] font-bold text-slate-400">
                                         ייצוא אוט׳ לתיקייה לא נתמך בדפדפן זה
@@ -3876,7 +3901,7 @@ ${markImplemented(t)}\n\n`; });
                                         <Icon name="Dumbbell" size={18} /><span className="font-black text-sm">רשימת תרגילים</span>
                                     </button>
                                     <button onClick={generateDevNotesReport} className="flex items-center justify-center gap-2 bg-amber-50 border-amber-200 text-amber-700 p-2.5 rounded-2xl border active:scale-[0.98] min-w-0">
-                                        <Icon name="BookOpen" size={18} /><span className="font-black text-sm">הערות לשיפור</span>
+                                        <Icon name="BookOpen" size={18} /><span className="font-black text-sm">דוח שיפורים</span>
                                     </button>
                                 </div>
                                 <div className="mb-3 bg-slate-50 border border-slate-200 rounded-2xl overflow-hidden">
@@ -6140,6 +6165,12 @@ function App() {
                 <Icon name="Dumbbell" size={16} className="text-blue-400" />
                 <span className="absolute bottom-1 left-3 text-[11px] text-white/30 font-bold" dir="ltr">v.{APP_VERSION}</span>
             </div>
+            {filingDirName && !filingPermGranted && (
+                <button onClick={e=>{ e.stopPropagation(); ensureFilingPermission().then(ok=>showToast(ok?'הגישה לתיקיית FILING אושרה':'הגישה לא אושרה', !ok)); }}
+                    className="relative w-full bg-red-500 text-white text-[12px] font-black py-1.5 active:scale-[0.99]">
+                    ⚠ אין הרשאת כתיבה לתיקיית FILING — לחץ לאישור (עד אז הקבצים לא נשמרים שם)
+                </button>
+            )}
             {!filingDirName && (!filingSupported || filingLoaded) && (
                 <button onClick={e=>{ e.stopPropagation(); if (filingSupported) connectFilingDir(); else showToast('הדפדפן במכשיר זה לא תומך בחיבור תיקיית FILING — הקבצים נשמרים רק במכשיר', true); }}
                     className="relative w-full bg-red-500 text-white text-[12px] font-black py-1.5 active:scale-[0.99]">
