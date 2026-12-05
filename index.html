@@ -37,28 +37,27 @@
 <script>
 function _regeneratorValues(e) { if (null != e) { var t = e["function" == typeof Symbol && Symbol.iterator || "@@iterator"], r = 0; if (t) return t.call(e); if ("function" == typeof e.next) return e; if (!isNaN(e.length)) return { next: function next() { return e && r >= e.length && (e = void 0), { value: e && e[r++], done: !e }; } }; } throw new TypeError(_typeof(e) + " is not iterable"); }
 function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) { return typeof o; } : function (o) { return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o; }, _typeof(o); }
-function _createForOfIteratorHelper(r, e) { var t = "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"]; if (!t) { if (Array.isArray(r) || (t = _unsupportedIterableToArray(r)) || e && r && "number" == typeof r.length) { t && (r = t); var _n = 0, F = function F() {}; return { s: F, n: function n() { return _n >= r.length ? { done: !0 } : { done: !1, value: r[_n++] }; }, e: function e(r) { throw r; }, f: F }; } throw new TypeError("Invalid attempt to iterate non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method."); } var o, a, u = !0; return { s: function s() { t = t.call(r); }, n: function n() { u = !0; var r = t.next(); return r.done ? { done: !0 } : { value: r.value, done: u = !1 }; }, e: function e(r) { o = !0, a = r; }, f: function f() { try { u || null == t["return"] || t["return"](); } finally { if (o) throw a; } } }; }
+function _callSpread(a, e, l) { return a.apply(e, l); }
+function _createForOfIteratorHelper(e, t) { var _n = "undefined" != typeof Symbol && e[Symbol.iterator] || e["@@iterator"]; if (!_n) { if (Array.isArray(e) || (_n = _unsupportedIterableToArray(e)) || t && e && "number" == typeof e.length) { _n && (e = _n); var o = 0, F = function F() {}; return { s: F, n: function n() { return o >= e.length ? { done: !0 } : { done: !1, value: e[o++] }; }, e: function e(r) { throw r; }, f: F }; } throw new TypeError("Invalid attempt to iterate non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method."); } var a, u, i = !0; return { s: function s() { _n = _n.call(e); }, n: function n() { i = !0; var r = _n.next(); return r.done ? { done: !0 } : { value: r.value, done: i = !1 }; }, e: function e(r) { a = !0, u = r; }, f: function f() { try { i || null == _n["return"] || _n["return"](); } finally { if (a) throw u; } } }; }
 function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
-function _objectSpread(e) { for (var r = 1; r < arguments.length; r++) { var t = null != arguments[r] ? arguments[r] : {}; r % 2 ? ownKeys(Object(t), !0).forEach(function (r) { _defineProperty(e, r, t[r]); }) : Object.getOwnPropertyDescriptors ? Object.defineProperties(e, Object.getOwnPropertyDescriptors(t)) : ownKeys(Object(t)).forEach(function (r) { Object.defineProperty(e, r, Object.getOwnPropertyDescriptor(t, r)); }); } return e; }
-function _defineProperty(e, r, t) { return (r = _toPropertyKey(r)) in e ? Object.defineProperty(e, r, { value: t, enumerable: !0, configurable: !0, writable: !0 }) : e[r] = t, e; }
-function _toPropertyKey(t) { var i = _toPrimitive(t, "string"); return "symbol" == _typeof(i) ? i : i + ""; }
+function _objectSpread(r) { for (var t = 1; t < arguments.length; t++) { var o = null != arguments[t] ? arguments[t] : {}; t % 2 ? ownKeys(Object(o), !0).forEach(function (t) { _defineProperty(r, t, o[t]); }) : Object.getOwnPropertyDescriptors ? Object.defineProperties(r, Object.getOwnPropertyDescriptors(o)) : ownKeys(Object(o)).forEach(function (e) { Object.defineProperty(r, e, Object.getOwnPropertyDescriptor(o, e)); }); } return r; }
+function _defineProperty(r, t, o) { return (t = _toPropertyKey(t)) in r ? Object.defineProperty(r, t, { value: o, enumerable: !0, configurable: !0, writable: !0 }) : r[t] = o, r; }
+function _toPropertyKey(r) { var o = _toPrimitive(r, "string"); return "symbol" == _typeof(o) ? o : o + ""; }
 function _toPrimitive(t, e) { if ("object" != _typeof(t) || !t) return t; var r; if ("undefined" != typeof Symbol && void 0 !== (r = t[Symbol.toPrimitive])) { var i = r.call(t, e || "default"); if ("object" != _typeof(i)) return i; throw new TypeError("@@toPrimitive must return a primitive value."); } return ("string" === e ? String : Number)(t); }
-function _regenerator() { /*! regenerator-runtime -- Copyright (c) 2014-present, Facebook, Inc. -- license (MIT): https://github.com/babel/babel/blob/main/packages/babel-helpers/LICENSE */ var e, t, r = "function" == typeof Symbol ? Symbol : {}, n = r.iterator || "@@iterator", o = r.toStringTag || "@@toStringTag"; function i(r, n, o, i) { var c = n && n.prototype instanceof Generator ? n : Generator, u = Object.create(c.prototype); return _regeneratorDefine2(u, "_invoke", function (r, n, o) { var i, c, u, f = 0, p = o || [], y = !1, G = { p: 0, n: 0, v: e, a: d, f: d.bind(e, 4), d: function d(t, r) { return i = t, c = 0, u = e, G.n = r, a; } }; function d(r, n) { for (c = r, u = n, t = 0; !y && f && !o && t < p.length; t++) { var o, i = p[t], d = G.p, l = i[2]; r > 3 ? (o = l === n) && (u = i[(c = i[4]) ? 5 : (c = 3, 3)], i[4] = i[5] = e) : i[0] <= d && ((o = r < 2 && d < i[1]) ? (c = 0, G.v = n, G.n = i[1]) : d < l && (o = r < 3 || i[0] > n || n > l) && (i[4] = r, i[5] = n, G.n = l, c = 0)); } if (o || r > 1) return a; throw y = !0, n; } return function (o, p, l) { if (f > 1) throw TypeError("Generator is already running"); for (y && 1 === p && d(p, l), c = p, u = l; (t = c < 2 ? e : u) || !y;) { i || (c ? c < 3 ? (c > 1 && (G.n = -1), d(c, u)) : G.n = u : G.v = u); try { if (f = 2, i) { if (c || (o = "next"), t = i[o]) { if (!(t = t.call(i, u))) throw TypeError("iterator result is not an object"); if (!t.done) return t; u = t.value, c < 2 && (c = 0); } else 1 === c && (t = i["return"]) && t.call(i), c < 2 && (u = TypeError("The iterator does not provide a '" + o + "' method"), c = 1); i = e; } else if ((t = (y = G.n < 0) ? u : r.call(n, G)) !== a) break; } catch (t) { i = e, c = 1, u = t; } finally { f = 1; } } return { value: t, done: y }; }; }(r, o, i), !0), u; } var a = {}; function Generator() {} function GeneratorFunction() {} function GeneratorFunctionPrototype() {} t = Object.getPrototypeOf; var c = [][n] ? t(t([][n]())) : (_regeneratorDefine2(t = {}, n, function () { return this; }), t), u = GeneratorFunctionPrototype.prototype = Generator.prototype = Object.create(c); function f(e) { return Object.setPrototypeOf ? Object.setPrototypeOf(e, GeneratorFunctionPrototype) : (e.__proto__ = GeneratorFunctionPrototype, _regeneratorDefine2(e, o, "GeneratorFunction")), e.prototype = Object.create(u), e; } return GeneratorFunction.prototype = GeneratorFunctionPrototype, _regeneratorDefine2(u, "constructor", GeneratorFunctionPrototype), _regeneratorDefine2(GeneratorFunctionPrototype, "constructor", GeneratorFunction), GeneratorFunction.displayName = "GeneratorFunction", _regeneratorDefine2(GeneratorFunctionPrototype, o, "GeneratorFunction"), _regeneratorDefine2(u), _regeneratorDefine2(u, o, "Generator"), _regeneratorDefine2(u, n, function () { return this; }), _regeneratorDefine2(u, "toString", function () { return "[object Generator]"; }), (_regenerator = function _regenerator() { return { w: i, m: f }; })(); }
+function _regenerator() { /*! regenerator-runtime -- Copyright (c) 2014-present, Facebook, Inc. -- license (MIT): https://github.com/babel/babel/blob/main/packages/babel-helpers/LICENSE */ var r, e, o = "function" == typeof Symbol ? Symbol : {}, n = o.iterator || "@@iterator", a = o.toStringTag || "@@toStringTag"; function i(o, n, a, i) { var u = n && n.prototype instanceof Generator ? n : Generator, f = Object.create(u.prototype); return _regeneratorDefine2(f, "_invoke", function (t, o, n) { var a, i, u, f = 0, p = n || [], y = !1, G = { p: 0, n: 0, v: r, a: l, f: l.bind(r, 4), d: function d(t, e) { return a = t, i = 0, u = r, G.n = e, c; } }; function l(t, o) { for (i = t, u = o, e = 0; !y && f && !n && e < p.length; e++) { var n, a = p[e], l = G.p, F = a[2]; t > 3 ? (n = F === o) && (u = a[(i = a[4]) ? 5 : (i = 3, 3)], a[4] = a[5] = r) : a[0] <= l && ((n = t < 2 && l < a[1]) ? (i = 0, G.v = o, G.n = a[1]) : l < F && (n = t < 3 || a[0] > o || o > F) && (a[4] = t, a[5] = o, G.n = F, i = 0)); } if (n || t > 1) return c; throw y = !0, o; } return function (n, p, F) { if (f > 1) throw TypeError("Generator is already running"); for (y && 1 === p && l(p, F), i = p, u = F; (e = i < 2 ? r : u) || !y;) { a || (i ? (i > 1 && (G.n = i < 3 ? -1 : u), l(i, u)) : G.v = u); try { if (f = 2, a) { if (i || (n = "next"), e = a[n]) { if (!(e = e.call(a, u))) throw TypeError("iterator result is not an object"); if (!e.done) return e; u = e.value, i < 2 && (i = 0); } else 1 === i && (e = a["return"]) && e.call(a), i < 2 && (u = TypeError("The iterator does not provide a '" + n + "' method"), i = 1); a = r; } else if ((e = (y = G.n < 0) ? u : t.call(o, G)) !== c) break; } catch (t) { a = r, i = 1, u = t; } finally { f = 1; } } return { value: e, done: y }; }; }(o, a, i), !0), f; } var c = {}; function Generator() {} function GeneratorFunction() {} function GeneratorFunctionPrototype() {} e = Object.getPrototypeOf; var u = [][n] ? e(e([][n]())) : (_regeneratorDefine2(e = {}, n, function () { return this; }), e), f = GeneratorFunctionPrototype.prototype = Generator.prototype = Object.create(u); function p(r) { return Object.setPrototypeOf ? Object.setPrototypeOf(r, GeneratorFunctionPrototype) : (r.__proto__ = GeneratorFunctionPrototype, _regeneratorDefine2(r, a, "GeneratorFunction")), r.prototype = Object.create(f), r; } return GeneratorFunction.prototype = GeneratorFunctionPrototype, _regeneratorDefine2(f, "constructor", GeneratorFunctionPrototype), _regeneratorDefine2(GeneratorFunctionPrototype, "constructor", GeneratorFunction), GeneratorFunction.displayName = "GeneratorFunction", _regeneratorDefine2(GeneratorFunctionPrototype, a, "GeneratorFunction"), _regeneratorDefine2(f), _regeneratorDefine2(f, a, "Generator"), _regeneratorDefine2(f, n, function () { return this; }), _regeneratorDefine2(f, "toString", function () { return "[object Generator]"; }), (_regenerator = function _regenerator() { return { w: i, m: p }; })(); }
 function _regeneratorDefine2(e, r, n, t) { var i = Object.defineProperty; try { i({}, "", {}); } catch (e) { i = 0; } _regeneratorDefine2 = function _regeneratorDefine(e, r, n, t) { function o(r, n) { _regeneratorDefine2(e, r, function (e) { return this._invoke(r, n, e); }); } r ? i ? i(e, r, { value: n, enumerable: !t, configurable: !t, writable: !t }) : e[r] = n : (o("next", 0), o("throw", 1), o("return", 2)); }, _regeneratorDefine2(e, r, n, t); }
 function asyncGeneratorStep(n, t, e, r, o, a, c) { try { var i = n[a](c), u = i.value; } catch (n) { return void e(n); } i.done ? t(u) : Promise.resolve(u).then(r, o); }
 function _asyncToGenerator(n) { return function () { var t = this, e = arguments; return new Promise(function (r, o) { var a = n.apply(t, e); function _next(n) { asyncGeneratorStep(a, r, o, _next, _throw, "next", n); } function _throw(n) { asyncGeneratorStep(a, r, o, _next, _throw, "throw", n); } _next(void 0); }); }; }
-function _slicedToArray(r, e) { return _arrayWithHoles(r) || _iterableToArrayLimit(r, e) || _unsupportedIterableToArray(r, e) || _nonIterableRest(); }
+function _slicedToArray(e, i) { return _iterableToArrayLimit(e, i) || _unsupportedIterableToArray(e, i) || _nonIterableRest(); }
 function _nonIterableRest() { throw new TypeError("Invalid attempt to destructure non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method."); }
-function _iterableToArrayLimit(r, l) { var t = null == r ? null : "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"]; if (null != t) { var e, n, i, u, a = [], f = !0, o = !1; try { if (i = (t = t.call(r)).next, 0 === l) { if (Object(t) !== t) return; f = !1; } else for (; !(f = (e = i.call(t)).done) && (a.push(e.value), a.length !== l); f = !0); } catch (r) { o = !0, n = r; } finally { try { if (!f && null != t["return"] && (u = t["return"](), Object(u) !== u)) return; } finally { if (o) throw n; } } return a; } }
-function _arrayWithHoles(r) { if (Array.isArray(r)) return r; }
-function _toConsumableArray(r) { return _arrayWithoutHoles(r) || _iterableToArray(r) || _unsupportedIterableToArray(r) || _nonIterableSpread(); }
+function _iterableToArrayLimit(r, t) { var e = null == r ? null : "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"]; if (Array.isArray(r) && (null == e || e === ("undefined" != typeof Symbol && [][Symbol.iterator]) || e === []["@@iterator"])) return r; if (null != e) { var l, n, i, a, u = [], o = !0, f = !1; try { if (i = (e = e.call(r)).next, 0 === t) { if (Object(e) !== e) return; o = !1; } else for (; !(o = (l = i.call(e)).done) && (u.push(l.value), u.length !== t); o = !0); } catch (r) { f = !0, n = r; } finally { try { if (!o && null != e["return"] && (a = e["return"](), Object(a) !== a)) return; } finally { if (f) throw n; } } return u; } }
+function _toConsumableArray(t) { var m = _iterableToArray(t); return m === t ? _arrayLikeToArray(t) : m || _unsupportedIterableToArray(t) || _nonIterableSpread(); }
 function _nonIterableSpread() { throw new TypeError("Invalid attempt to spread non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method."); }
-function _unsupportedIterableToArray(r, a) { if (r) { if ("string" == typeof r) return _arrayLikeToArray(r, a); var t = {}.toString.call(r).slice(8, -1); return "Object" === t && r.constructor && (t = r.constructor.name), "Map" === t || "Set" === t ? Array.from(r) : "Arguments" === t || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(t) ? _arrayLikeToArray(r, a) : void 0; } }
-function _iterableToArray(r) { if ("undefined" != typeof Symbol && null != r[Symbol.iterator] || null != r["@@iterator"]) return Array.from(r); }
-function _arrayWithoutHoles(r) { if (Array.isArray(r)) return _arrayLikeToArray(r); }
+function _unsupportedIterableToArray(t, e) { if (t) { if ("string" == typeof t) return _arrayLikeToArray(t, e); var o = {}.toString.call(t).slice(8, -1); return "Object" === o && t.constructor && (o = t.constructor.name), "Map" === o || "Set" === o ? Array.from(t) : "Arguments" === o || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(o) ? _arrayLikeToArray(t, e) : void 0; } }
+function _iterableToArray(r) { var e = "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"]; if (Array.isArray(r) && (null == e || e === ("undefined" != typeof Symbol && [][Symbol.iterator]) || e === []["@@iterator"])) return r; if (null != e) { for (var t, o = [], a = e.call(r); !(t = a.next()).done;) o.push(t.value); return o; } }
 function _arrayLikeToArray(r, a) { (null == a || a > r.length) && (a = r.length); for (var e = 0, n = Array(a); e < a; e++) n[e] = r[e]; return n; }
-function _asyncIterator(r) { var n, t, o, e = 2; for ("undefined" != typeof Symbol && (t = Symbol.asyncIterator, o = Symbol.iterator); e--;) { if (t && null != (n = r[t])) return n.call(r); if (o && null != (n = r[o])) return new AsyncFromSyncIterator(n.call(r)); t = "@@asyncIterator", o = "@@iterator"; } throw new TypeError("Object is not async iterable"); }
-function AsyncFromSyncIterator(r) { function AsyncFromSyncIteratorContinuation(r) { if (Object(r) !== r) return Promise.reject(new TypeError(r + " is not an object.")); var n = r.done; return Promise.resolve(r.value).then(function (r) { return { value: r, done: n }; }); } return AsyncFromSyncIterator = function AsyncFromSyncIterator(r) { this.s = r, this.n = r.next; }, AsyncFromSyncIterator.prototype = { s: null, n: null, next: function next() { return AsyncFromSyncIteratorContinuation(this.n.apply(this.s, arguments)); }, "return": function _return(r) { var n = this.s["return"]; return void 0 === n ? Promise.resolve({ value: r, done: !0 }) : AsyncFromSyncIteratorContinuation(n.apply(this.s, arguments)); }, "throw": function _throw(r) { var n = this.s["throw"]; return void 0 === n ? Promise.reject(r) : AsyncFromSyncIteratorContinuation(n.apply(this.s, arguments)); } }, new AsyncFromSyncIterator(r); }
+function _asyncIterator(r) { var t, n, o, e = 2; for ("undefined" != typeof Symbol && (n = Symbol.asyncIterator, o = Symbol.iterator); e--;) { if (n && null != (t = r[n])) return t.call(r); if (o && null != (t = r[o])) return new AsyncFromSyncIterator(t.call(r)); n = "@@asyncIterator", o = "@@iterator"; } throw new TypeError("Object is not async iterable"); }
+function AsyncFromSyncIterator(r) { function AsyncFromSyncIteratorContinuation(r, t) { if (Object(r) !== r) return Promise.reject(new TypeError(r + " is not an object.")); var n, o = r.done, e = r.value; try { n = Promise.resolve(e); } catch (r) { if (t && !o) try { closeSyncIterator(t); } catch (r) {} return Promise.reject(r); } return n.then(function (r) { return { value: r, done: o }; }, t && !o ? function (r) { try { closeSyncIterator(t); } catch (r) {} throw r; } : void 0); } function closeSyncIterator(r) { var t = r["return"]; null != t && t.call(r); } return AsyncFromSyncIterator = function AsyncFromSyncIterator(r) { this.s = r, this.n = r.next; }, AsyncFromSyncIterator.prototype = { s: null, n: null, next: function next() { return AsyncFromSyncIteratorContinuation(this.n.apply(this.s, arguments), this.s); }, "return": function _return(r) { var t = this.s["return"]; return void 0 === t ? Promise.resolve({ value: r, done: !0 }) : AsyncFromSyncIteratorContinuation(t.apply(this.s, arguments)); }, "throw": function _throw() { var r = this.s, t = r["throw"]; return void 0 === t ? new Promise(function (t, n) { closeSyncIterator(r), n(new TypeError("The iterator does not provide a 'throw' method")); }) : AsyncFromSyncIteratorContinuation(t.apply(r, arguments), r); } }, new AsyncFromSyncIterator(r); }
 var _React = React,
   useState = _React.useState,
   useEffect = _React.useEffect,
@@ -1165,7 +1164,7 @@ function getLastDisplayWeight(exId, logs) {
     return new Date(l.timestamp).toDateString() === lastDate && l.reps > 7;
   });
   if (!sameSession.length) return 0;
-  return Math.max.apply(Math, _toConsumableArray(sameSession.map(function (l) {
+  return _callSpread(Math.max, Math, _toConsumableArray(sameSession.map(function (l) {
     return l.weight;
   })));
 }
@@ -5542,7 +5541,7 @@ var DetailView = memo(function DetailView(_ref23) {
     var fwdTimers = {};
     allGroups.forEach(function (g, i) {
       if (!(isGroupDoneHere(g) || skippedGroups.includes(g.id))) return;
-      var rt = Math.max.apply(Math, [0].concat(_toConsumableArray(g.exercises.map(function (e) {
+      var rt = _callSpread(Math.max, Math, [0].concat(_toConsumableArray(g.exercises.map(function (e) {
         return restTimers[e.id] || 0;
       }))));
       if (rt <= 0) return;
@@ -5570,7 +5569,7 @@ var DetailView = memo(function DetailView(_ref23) {
     });
     var belowIds = new Set([].concat(_toConsumableArray(inProgIds), _toConsumableArray(isSkipG(group) ? [] : [group.id]), _toConsumableArray(nextOrdG ? [nextOrdG.id] : [])));
     var rtOfBelow = function rtOfBelow(g) {
-      var own = Math.max.apply(Math, [0].concat(_toConsumableArray(g.exercises.map(function (e) {
+      var own = _callSpread(Math.max, Math, [0].concat(_toConsumableArray(g.exercises.map(function (e) {
         return restTimers[e.id] || 0;
       }))));
       var f = fwdTimers[g.id];
@@ -5652,7 +5651,7 @@ var DetailView = memo(function DetailView(_ref23) {
       var fInfo = getNextSetInfo(g.exercises[0].id, logs, sessionStartTime, warmupEmbed, weightStepsOverrides);
       var fWarm = fInfo.isWarmup;
       var fW = done ? 0 : fInfo.weight || g.exercises[0].startW || DEFAULT_STARTING_WEIGHTS[g.exercises[0].id] || 0;
-      var gRt0 = done ? 0 : Math.max.apply(Math, [0].concat(_toConsumableArray(g.exercises.map(function (e) {
+      var gRt0 = done ? 0 : _callSpread(Math.max, Math, [0].concat(_toConsumableArray(g.exercises.map(function (e) {
         return restTimers[e.id] || 0;
       }))));
       var gTotEx = g.exercises.find(function (e) {
@@ -5749,7 +5748,7 @@ var DetailView = memo(function DetailView(_ref23) {
       }, inProg.map(function (g) {
         var img = imgOf(g);
         var isCur = g.id === group.id;
-        var ownRt = Math.max.apply(Math, [0].concat(_toConsumableArray(g.exercises.map(function (e) {
+        var ownRt = _callSpread(Math.max, Math, [0].concat(_toConsumableArray(g.exercises.map(function (e) {
           return restTimers[e.id] || 0;
         }))));
         var fwB = fwdTimers[g.id];
@@ -6263,8 +6262,7 @@ var withTimeout = function withTimeout(promise, ms) {
   });
 };
 var getBackupDirName = function getBackupDirName() {
-  var _backupDirHandle2;
-  return ((_backupDirHandle2 = _backupDirHandle) === null || _backupDirHandle2 === void 0 ? void 0 : _backupDirHandle2.name) || null;
+  return (_backupDirHandle === null || _backupDirHandle === void 0 ? void 0 : _backupDirHandle.name) || null;
 };
 var loadBackupDirHandle = /*#__PURE__*/function () {
   var _loadBackupDirHandle = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee8() {
@@ -6501,7 +6499,7 @@ var backupMediaToDir = /*#__PURE__*/function () {
 // שחזור המדיה מתת-התיקייה gym-media-backup (אם קיימת ליד קובץ הגיבוי) חזרה ל-IndexedDB. מחזיר מספר קבצים ששוחזרו.
 var restoreMediaFromDir = /*#__PURE__*/function () {
   var _restoreMediaFromDir = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee1(dirHandle) {
-    var sub, n, _iteratorAbruptCompletion, _didIteratorError, _iteratorError, _iterator, _step, _step$value, name, h, m, idx, _t9, _t0, _t1, _t10, _t11, _t12, _t13;
+    var sub, n, _iteratorAbruptCompletion, _didIteratorError, _iteratorError, _iterator, _step, _step$value, name, h, m, idx, _t9, _t0, _t1, _t10, _t11, _t12, _t13, _t14, _t15;
     return _regenerator().w(function (_context1) {
       while (1) switch (_context1.p = _context1.n) {
         case 0:
@@ -6541,12 +6539,13 @@ var restoreMediaFromDir = /*#__PURE__*/function () {
           return _context1.a(3, 11);
         case 8:
           _t0 = IDB;
-          _t1 = "".concat(m[1].toLowerCase(), "-").concat(m[2]);
+          _t1 = _t0.set;
+          _t10 = "".concat(m[1].toLowerCase(), "-").concat(m[2]);
           _context1.n = 9;
           return h.getFile();
         case 9:
           _context1.n = 10;
-          return _t0.set.call(_t0, _t1, _context1.v);
+          return _t1.call(_t0, _t10, _context1.v);
         case 10:
           if (!_context1.v) {
             _context1.n = 11;
@@ -6562,9 +6561,9 @@ var restoreMediaFromDir = /*#__PURE__*/function () {
           break;
         case 13:
           _context1.p = 13;
-          _t10 = _context1.v;
+          _t11 = _context1.v;
           _didIteratorError = true;
-          _iteratorError = _t10;
+          _iteratorError = _t11;
         case 14:
           _context1.p = 14;
           _context1.p = 15;
@@ -6587,7 +6586,8 @@ var restoreMediaFromDir = /*#__PURE__*/function () {
           return _context1.f(14);
         case 19:
           _context1.p = 19;
-          _t11 = JSON;
+          _t12 = JSON;
+          _t13 = _t12.parse;
           _context1.n = 20;
           return sub.getFileHandle('index.json');
         case 20:
@@ -6597,18 +6597,18 @@ var restoreMediaFromDir = /*#__PURE__*/function () {
           _context1.n = 22;
           return _context1.v.text();
         case 22:
-          idx = _t11.parse.call(_t11, _context1.v);
+          idx = _t13.call(_t12, _context1.v);
           if (Array.isArray(idx.music) && idx.music.length) LS.set('gym-music-list', idx.music);
           _context1.n = 24;
           break;
         case 23:
           _context1.p = 23;
-          _t12 = _context1.v;
+          _t14 = _context1.v;
         case 24:
           return _context1.a(2, n);
         case 25:
           _context1.p = 25;
-          _t13 = _context1.v;
+          _t15 = _context1.v;
           return _context1.a(2, 0);
       }
     }, _callee1, null, [[19, 23], [15,, 16, 18], [5, 13, 14, 19], [1, 3], [0, 25]]);
@@ -6629,7 +6629,7 @@ var writeFileSafe = function writeFileSafe(dir, fname, data) {
     bom = _ref31$bom === void 0 ? true : _ref31$bom;
   var attempt = /*#__PURE__*/function () {
     var _attempt = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee10(doAppend) {
-      var fh, body, old, w, size, _t14, _t15, _t16;
+      var fh, body, old, w, size, _t16, _t17, _t18;
       return _regenerator().w(function (_context10) {
         while (1) switch (_context10.p = _context10.n) {
           case 0:
@@ -6657,7 +6657,7 @@ var writeFileSafe = function writeFileSafe(dir, fname, data) {
             break;
           case 5:
             _context10.p = 5;
-            _t14 = _context10.v;
+            _t16 = _context10.v;
           case 6:
             _context10.n = 7;
             return fh.createWritable();
@@ -6676,7 +6676,7 @@ var writeFileSafe = function writeFileSafe(dir, fname, data) {
             break;
           case 11:
             _context10.p = 11;
-            _t15 = _context10.v;
+            _t17 = _context10.v;
             _context10.p = 12;
             _context10.n = 13;
             return w.abort();
@@ -6685,9 +6685,9 @@ var writeFileSafe = function writeFileSafe(dir, fname, data) {
             break;
           case 14:
             _context10.p = 14;
-            _t16 = _context10.v;
+            _t18 = _context10.v;
           case 15:
-            throw _t15;
+            throw _t17;
           case 16:
             _context10.n = 17;
             return fh.getFile();
@@ -6727,7 +6727,7 @@ var writeFileSafe = function writeFileSafe(dir, fname, data) {
         while (1) switch (_context12.n) {
           case 0:
             _loop = /*#__PURE__*/_regenerator().m(function _loop(i) {
-              var r, _t17;
+              var r, _t19;
               return _regenerator().w(function (_context11) {
                 while (1) switch (_context11.p = _context11.n) {
                   case 0:
@@ -6742,9 +6742,9 @@ var writeFileSafe = function writeFileSafe(dir, fname, data) {
                     });
                   case 2:
                     _context11.p = 2;
-                    _t17 = _context11.v;
-                    lastErr = _t17;
-                    if (!(_t17 && _t17.name === 'TimeoutError')) {
+                    _t19 = _context11.v;
+                    lastErr = _t19;
+                    if (!(_t19 && _t19.name === 'TimeoutError')) {
                       _context11.n = 3;
                       break;
                     }
@@ -6880,21 +6880,21 @@ var backupMediaInBackground = function backupMediaInBackground(dir) {
 // יעד הגיבוי: תיקיית FILING המחוברת; ספריית גיבוי נפרדת משמשת רק כשאין FILING
 var getBackupTarget = /*#__PURE__*/function () {
   var _getBackupTarget = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee13() {
-    var _t18;
+    var _t20;
     return _regenerator().w(function (_context14) {
       while (1) switch (_context14.n) {
         case 0:
           _context14.n = 1;
           return IDB.get('filingDirHandle');
         case 1:
-          _t18 = _context14.v;
-          if (_t18) {
+          _t20 = _context14.v;
+          if (_t20) {
             _context14.n = 2;
             break;
           }
-          _t18 = _backupDirHandle;
+          _t20 = _backupDirHandle;
         case 2:
-          return _context14.a(2, _t18);
+          return _context14.a(2, _t20);
       }
     }, _callee13);
   }));
@@ -6905,7 +6905,7 @@ var getBackupTarget = /*#__PURE__*/function () {
 }();
 var writeBackupToDir = /*#__PURE__*/function () {
   var _writeBackupToDir = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee14(json, fname) {
-    var dir, ok, _t19;
+    var dir, ok, _t21;
     return _regenerator().w(function (_context15) {
       while (1) switch (_context15.p = _context15.n) {
         case 0:
@@ -6929,8 +6929,8 @@ var writeBackupToDir = /*#__PURE__*/function () {
           return _context15.a(2, ok);
         case 5:
           _context15.p = 5;
-          _t19 = _context15.v;
-          _lastFilingErr = _t19 && (_t19.name || _t19.message) || 'שגיאה';
+          _t21 = _context15.v;
+          _lastFilingErr = _t21 && (_t21.name || _t21.message) || 'שגיאה';
           return _context15.a(2, false);
       }
     }, _callee14, null, [[1, 5]]);
@@ -6986,7 +6986,7 @@ var triggerBackupDownload = /*#__PURE__*/function () {
 // בניגוד ל-triggerBackupDownload (שתמיד מוריד עותק מקומי בכוונה), הפונקציה הזו לא נוגעת בהורדה כלל.
 var silentBackupToFiling = /*#__PURE__*/function () {
   var _silentBackupToFiling = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee16(data) {
-    var payload, ok, _t20;
+    var payload, ok, _t22;
     return _regenerator().w(function (_context17) {
       while (1) switch (_context17.p = _context17.n) {
         case 0:
@@ -7003,7 +7003,7 @@ var silentBackupToFiling = /*#__PURE__*/function () {
           return _context17.a(2, ok);
         case 2:
           _context17.p = 2;
-          _t20 = _context17.v;
+          _t22 = _context17.v;
           return _context17.a(2, false);
       }
     }, _callee16, null, [[0, 2]]);
@@ -7015,7 +7015,7 @@ var silentBackupToFiling = /*#__PURE__*/function () {
 }();
 var triggerBackupRestore = /*#__PURE__*/function () {
   var _triggerBackupRestore = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee17() {
-    var opts, startDir, _yield$window$showOpe, _yield$window$showOpe2, fh, file, _t21;
+    var opts, startDir, _yield$window$showOpe, _yield$window$showOpe2, fh, file, _t23;
     return _regenerator().w(function (_context18) {
       while (1) switch (_context18.p = _context18.n) {
         case 0:
@@ -7051,8 +7051,8 @@ var triggerBackupRestore = /*#__PURE__*/function () {
           return _context18.a(2, file);
         case 5:
           _context18.p = 5;
-          _t21 = _context18.v;
-          if (!(_t21.name === 'AbortError')) {
+          _t23 = _context18.v;
+          if (!(_t23.name === 'AbortError')) {
             _context18.n = 6;
             break;
           }
@@ -7616,7 +7616,7 @@ var ManageView = function ManageView(_ref36) {
       var reader = new FileReader();
       reader.onload = /*#__PURE__*/function () {
         var _ref38 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee19(ev) {
-          var data, mediaN, needMedia, target, perm, _t22, _t23;
+          var data, mediaN, needMedia, target, perm, _t24, _t25;
           return _regenerator().w(function (_context20) {
             while (1) switch (_context20.p = _context20.n) {
               case 0:
@@ -7673,7 +7673,7 @@ var ManageView = function ManageView(_ref36) {
                 break;
               case 8:
                 _context20.p = 8;
-                _t22 = _context20.v;
+                _t24 = _context20.v;
               case 9:
                 showToast(mediaN > 0 ? "\u05D4\u05E0\u05EA\u05D5\u05E0\u05D9\u05DD \u05E9\u05D5\u05D7\u05D6\u05E8\u05D5 + ".concat(mediaN, " \u05E7\u05D1\u05E6\u05D9 \u05DE\u05D3\u05D9\u05D4 \u2014 \u05D8\u05D5\u05E2\u05DF \u05DE\u05D7\u05D3\u05E9...") : needMedia ? 'הנתונים שוחזרו. סרטונים/מוזיקה: השתמש ב"שחזור סרטונים ומוזיקה" ובחר gym-media-backup' : 'הנתונים שוחזרו — טוען מחדש...', mediaN === 0 && needMedia);
                 setTimeout(function () {
@@ -7730,7 +7730,7 @@ var ManageView = function ManageView(_ref36) {
                 break;
               case 12:
                 _context20.p = 12;
-                _t23 = _context20.v;
+                _t25 = _context20.v;
                 showToast('שגיאה בשחזור', true);
               case 13:
                 return _context20.a(2);
@@ -8968,7 +8968,7 @@ var ManageView = function ManageView(_ref36) {
             var label = s.setNum === 0 ? 'חימום' : "\u05E1\u05D8 ".concat(s.setNum);
             txt += s.weight > 0 || s.reps > 0 ? "    ".concat(label, ": ").concat(s.weight, " kg \xD7 ").concat(s.reps).concat(s.repsL != null ? ' | ' + s.repsL : '', " \u05D7\u05D6\u05E8\u05D5\u05EA\n") : "    ".concat(label, ": \u05D3\u05D5\u05DC\u05D2\n");
           });
-          var maxW = Math.max.apply(Math, [0].concat(_toConsumableArray(sets.filter(function (s) {
+          var maxW = _callSpread(Math.max, Math, [0].concat(_toConsumableArray(sets.filter(function (s) {
             return s.setNum > 0;
           }).map(function (s) {
             return s.weight;
@@ -9308,7 +9308,7 @@ var ManageView = function ManageView(_ref36) {
       onChange: handleRestoreFallback
     })), window.showDirectoryPicker && /*#__PURE__*/React.createElement("button", {
       onClick: /*#__PURE__*/_asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee21() {
-        var dir, nm, _t24;
+        var dir, nm, _t26;
         return _regenerator().w(function (_context22) {
           while (1) switch (_context22.p = _context22.n) {
             case 0:
@@ -9331,7 +9331,7 @@ var ManageView = function ManageView(_ref36) {
               break;
             case 3:
               _context22.p = 3;
-              _t24 = _context22.v;
+              _t26 = _context22.v;
             case 4:
               return _context22.a(2);
           }
@@ -9345,7 +9345,7 @@ var ManageView = function ManageView(_ref36) {
       className: "font-black text-[12px] leading-tight text-center"
     }, "\u05E9\u05D7\u05D6\u05D5\u05E8 \u05E1\u05E8\u05D8\u05D5\u05E0\u05D9\u05DD \u05D5\u05DE\u05D5\u05D6\u05D9\u05E7\u05D4")), window.showDirectoryPicker && !filingDirName && /*#__PURE__*/React.createElement("button", {
       onClick: /*#__PURE__*/_asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee22() {
-        var h, _t25;
+        var h, _t27;
         return _regenerator().w(function (_context23) {
           while (1) switch (_context23.p = _context23.n) {
             case 0:
@@ -9363,7 +9363,7 @@ var ManageView = function ManageView(_ref36) {
               break;
             case 3:
               _context23.p = 3;
-              _t25 = _context23.v;
+              _t27 = _context23.v;
             case 4:
               return _context23.a(2);
           }
@@ -9596,7 +9596,7 @@ var ManageView = function ManageView(_ref36) {
       }));
     })), pending.length > 0 && /*#__PURE__*/React.createElement("button", {
       onClick: /*#__PURE__*/_asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee23() {
-        var _t26, _t27;
+        var _t28, _t29;
         return _regenerator().w(function (_context24) {
           while (1) switch (_context24.p = _context24.n) {
             case 0:
@@ -9608,7 +9608,7 @@ var ManageView = function ManageView(_ref36) {
               break;
             case 2:
               _context24.p = 2;
-              _t26 = _context24.v;
+              _t28 = _context24.v;
             case 3:
               if (!navigator.share) {
                 _context24.n = 7;
@@ -9625,7 +9625,7 @@ var ManageView = function ManageView(_ref36) {
               break;
             case 6:
               _context24.p = 6;
-              _t27 = _context24.v;
+              _t29 = _context24.v;
             case 7:
               archive(pending, 'tiktik');
               showToast('ההערות הועתקו ונרשמו בהיסטוריית התיקונים');
@@ -9676,7 +9676,7 @@ var ManageView = function ManageView(_ref36) {
       }, h.text));
     })), /*#__PURE__*/React.createElement("button", {
       onClick: /*#__PURE__*/_asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee24() {
-        var _t28;
+        var _t30;
         return _regenerator().w(function (_context25) {
           while (1) switch (_context25.p = _context25.n) {
             case 0:
@@ -9689,7 +9689,7 @@ var ManageView = function ManageView(_ref36) {
               break;
             case 2:
               _context25.p = 2;
-              _t28 = _context25.v;
+              _t30 = _context25.v;
               showToast('העתקה נכשלה, נסה שוב', true);
             case 3:
               return _context25.a(2);
@@ -10645,7 +10645,7 @@ function App() {
   useEffect(function () {
     if (!filingSupported) return;
     _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee25() {
-      var handle, perm, fh, w, _t29;
+      var handle, perm, fh, w, _t31;
       return _regenerator().w(function (_context26) {
         while (1) switch (_context26.p = _context26.n) {
           case 0:
@@ -10701,7 +10701,7 @@ function App() {
             break;
           case 10:
             _context26.p = 10;
-            _t29 = _context26.v;
+            _t31 = _context26.v;
             setFilingPermGranted(false);
           case 11:
             return _context26.a(2);
@@ -10713,7 +10713,7 @@ function App() {
   // (user gesture), אחרת הדפדפן עלול לחסום את הבקשה בשקט.
   var ensureFilingPermission = /*#__PURE__*/function () {
     var _ensureFilingPermission = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee26() {
-      var perm, _t30;
+      var perm, _t32;
       return _regenerator().w(function (_context27) {
         while (1) switch (_context27.p = _context27.n) {
           case 0:
@@ -10745,7 +10745,7 @@ function App() {
             return _context27.a(2, perm === 'granted');
           case 5:
             _context27.p = 5;
-            _t30 = _context27.v;
+            _t32 = _context27.v;
             setFilingPermGranted(false);
             return _context27.a(2, false);
         }
@@ -10758,7 +10758,7 @@ function App() {
   }();
   var connectFilingDir = /*#__PURE__*/function () {
     var _connectFilingDir = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee27() {
-      var startIn, handle, perm, _t31;
+      var startIn, handle, perm, _t33;
       return _regenerator().w(function (_context28) {
         while (1) switch (_context28.p = _context28.n) {
           case 0:
@@ -10808,7 +10808,7 @@ function App() {
             break;
           case 6:
             _context28.p = 6;
-            _t31 = _context28.v;
+            _t33 = _context28.v;
           case 7:
             return _context28.a(2);
         }
@@ -10849,7 +10849,7 @@ function App() {
         filingOk,
         perm,
         _args30 = arguments,
-        _t32;
+        _t34;
       return _regenerator().w(function (_context30) {
         while (1) switch (_context30.p = _context30.n) {
           case 0:
@@ -10902,8 +10902,8 @@ function App() {
             break;
           case 8:
             _context30.p = 8;
-            _t32 = _context30.v;
-            _lastFilingErr = _t32 && (_t32.name || _t32.message) || 'שגיאה';
+            _t34 = _context30.v;
+            _lastFilingErr = _t34 && (_t34.name || _t34.message) || 'שגיאה';
           case 9:
             return _context30.a(2, filingOk);
         }
@@ -10918,7 +10918,7 @@ function App() {
   var lastSyncedRef = React.useRef({});
   var syncTextFileToFilingOnly = /*#__PURE__*/function () {
     var _syncTextFileToFilingOnly = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee30(fname, txt) {
-      var perm, _t33, _t34;
+      var perm, _t35, _t36;
       return _regenerator().w(function (_context31) {
         while (1) switch (_context31.p = _context31.n) {
           case 0:
@@ -10956,7 +10956,7 @@ function App() {
             break;
           case 6:
             _context31.p = 6;
-            _t33 = _context31.v;
+            _t35 = _context31.v;
           case 7:
             if (!(perm !== 'granted')) {
               _context31.n = 8;
@@ -10974,7 +10974,7 @@ function App() {
             return _context31.a(2, true);
           case 10:
             _context31.p = 10;
-            _t34 = _context31.v;
+            _t36 = _context31.v;
             pendingFilingSyncRef.current = true;
             return _context31.a(2, false);
         }
@@ -11324,10 +11324,10 @@ function App() {
         _file: blob
       };
     });
-    var startIdx = musicListRef.current.length;
-    setMusicIndex(startIdx);
+    // שיר חדש נכנס לתחילת הרשימה (ולא לסופה) ומסומן כנוכחי
+    setMusicIndex(0);
     setMusicList(function (prev) {
-      var next = [].concat(_toConsumableArray(prev), _toConsumableArray(newItems.map(function (_ref117) {
+      var next = [].concat(_toConsumableArray(newItems.map(function (_ref117) {
         var id = _ref117.id,
           name = _ref117.name,
           type = _ref117.type,
@@ -11338,7 +11338,7 @@ function App() {
           type: type,
           url: url
         };
-      })));
+      })), _toConsumableArray(prev));
       LS.set('gym-music-list', next.map(function (_ref118) {
         var id = _ref118.id,
           name = _ref118.name,
@@ -13748,7 +13748,7 @@ function App() {
       }, b.weight, " \u05E7\u05F4\u05D2"));
     }))), /*#__PURE__*/React.createElement("button", {
       onClick: /*#__PURE__*/_asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee37() {
-        var bw, steps, hadFailure, granted, ok, devRes, _t35;
+        var bw, steps, hadFailure, granted, ok, devRes, _t37;
         return _regenerator().w(function (_context38) {
           while (1) switch (_context38.p = _context38.n) {
             case 0:
@@ -13833,7 +13833,7 @@ function App() {
               break;
             case 7:
               _context38.p = 7;
-              _t35 = _context38.v;
+              _t37 = _context38.v;
               hadFailure = true;
               steps.push('❌ ייצוא דוח השיפורים נכשל');
             case 8:
@@ -14008,7 +14008,7 @@ function App() {
   }, "\u26A0 \u05EA\u05D9\u05E7\u05D9\u05D9\u05EA FILING \u05DC\u05D0 \u05DE\u05E7\u05D5\u05E9\u05E8\u05EA", filingSupported ? ' — לחץ לקישור' : ' (נשמר רק במכשיר)'), backupAgeDays() > 5 && logs.length > 0 && /*#__PURE__*/React.createElement("button", {
     onClick: (/*#__PURE__*/function () {
       var _ref143 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee39(e) {
-        var ok, _t36;
+        var ok, _t38;
         return _regenerator().w(function (_context40) {
           while (1) switch (_context40.p = _context40.n) {
             case 0:
@@ -14024,8 +14024,8 @@ function App() {
               break;
             case 3:
               _context40.p = 3;
-              _t36 = _context40.v;
-              _lastFilingErr = _t36 && (_t36.name || _t36.message) || 'שגיאה';
+              _t38 = _context40.v;
+              _lastFilingErr = _t38 && (_t38.name || _t38.message) || 'שגיאה';
             case 4:
               setBackupBannerTick(function (t) {
                 return t + 1;
@@ -14535,7 +14535,7 @@ function App() {
     }, function () {
       var ex0 = group.exercises[0];
       var src = (images === null || images === void 0 ? void 0 : images[ex0 === null || ex0 === void 0 ? void 0 : ex0.id]) || (EXERCISE_IMAGES[ex0 === null || ex0 === void 0 ? void 0 : ex0.id] ? "images/".concat(EXERCISE_IMAGES[ex0.id]) : null);
-      var gRt = Math.max.apply(Math, [0].concat(_toConsumableArray(group.exercises.map(function (e) {
+      var gRt = _callSpread(Math.max, Math, [0].concat(_toConsumableArray(group.exercises.map(function (e) {
         return restTimers[e.id] || 0;
       }))));
       var ringSt = gRt > 0 ? {

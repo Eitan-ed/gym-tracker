@@ -4726,10 +4726,10 @@ function App() {
                 _file: blob
             };
         });
-        const startIdx = musicListRef.current.length;
-        setMusicIndex(startIdx);
+        // שיר חדש נכנס לתחילת הרשימה (ולא לסופה) ומסומן כנוכחי
+        setMusicIndex(0);
         setMusicList(prev => {
-            const next = [...prev, ...newItems.map(({id,name,type,url})=>({id,name,type,url}))];
+            const next = [...newItems.map(({id,name,type,url})=>({id,name,type,url})), ...prev];
             LS.set('gym-music-list', next.map(({id,name,type})=>({id,name,type})));
             return next;
         });
