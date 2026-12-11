@@ -37,7 +37,7 @@
 <div id="root"></div>
 <script id="app-source" type="text/plain">
 const { useState, useEffect, useMemo, useCallback, memo } = React;
-const APP_VERSION = '10.74';
+const APP_VERSION = '10.75';
 // כל התאריכים בפורמט d.m.yy — בלי אפס מוביל ביום/חודש ושנה בשתי ספרות (27.4.26)
 (function(){
     const dOrig = Date.prototype.toLocaleDateString, sOrig = Date.prototype.toLocaleString;
@@ -569,7 +569,7 @@ const Roller = memo(({ value, onChange, min=0, max=250, step=1, drumStep=null, l
     const fromBtn    = React.useRef(false);
     // גלגלת שבר (0 / .25 / .5 / .75) — רק בשדה המשקל; הגלגלת הראשית נשארת בקילוגרמים שלמים
     const isWeight   = label === 'ק״ג';
-    const FRAC_OPTS  = [0.75, 0.5, 0.25, 0]; // הגלגלת הפוכה: גבוה למעלה, נמוך למטה (כמו החצים)
+    const FRAC_OPTS  = [0, 0.25, 0.5, 0.75]; // v10.75: ascending wheel - low on top, high below
     const fracRef    = React.useRef(null);
     const fracTimer  = React.useRef(null);
     const fracOf     = v => parseFloat((v - Math.floor(v + 1e-9)).toFixed(4));
@@ -591,7 +591,7 @@ const Roller = memo(({ value, onChange, min=0, max=250, step=1, drumStep=null, l
         const o = [];
         for (let v = min; v <= max; v = parseFloat((v + 1).toFixed(10)))
             o.push(parseFloat(v.toFixed(4)));
-        return o.reverse();
+        return o; // v10.75: ascending (was reversed)
     }, [min, max]);
 
     const scrollTo = useCallback((idx, smooth=false) => {
@@ -770,7 +770,7 @@ const Roller = memo(({ value, onChange, min=0, max=250, step=1, drumStep=null, l
 });
 
 // ─── v10.51: גלגלת כפולה — משקל וחזרות באותו מסך (ובמצב יד-יד גם חזרות לכל יד) ───
-const FRAC_D = [0.75, 0.5, 0.25, 0];
+const FRAC_D = [0, 0.25, 0.5, 0.75]; // v10.75: ascending
 const Drum = ({ options, value, onPick, onTapSelected=null, fmt=(o=>o), tone='text-slate-900' }) => {
     const ref = React.useRef(null), tm = React.useRef(null), lock = React.useRef(true), first = React.useRef(true);
     const idxOf = v => { let i = options.indexOf(v); if (i < 0) i = options.reduce((b,o,k)=>Math.abs(o-v)<Math.abs(options[b]-v)?k:b,0); return i; };
@@ -811,8 +811,8 @@ const DualPicker = ({ title, w, r, l, perHand, autoCloseAllowed, onApply, onClos
     const [lw, setLw] = useState(w), [lr, setLr] = useState(r), [ll, setLl] = useState(l != null ? l : r);
     const [touched, setTouched] = useState(false);
     const [auto, setAuto] = useState(() => LS.get('gym-auto-close-set', true));
-    const wInt = useMemo(() => { const o = []; for (let v = 250; v >= 0; v--) o.push(v); return o; }, []);
-    const repsOpts = useMemo(() => { const o = []; for (let v = 120; v >= 1; v--) o.push(v); return o; }, []);
+    const wInt = useMemo(() => { const o = []; for (let v = 0; v <= 250; v++) o.push(v); return o; }, []);
+    const repsOpts = useMemo(() => { const o = []; for (let v = 1; v <= 120; v++) o.push(v); return o; }, []);
     const intPart = Math.floor(lw + 1e-9);
     const fracPart = FRAC_D.reduce((b, o) => Math.abs(o - (lw - intPart)) < Math.abs(b - (lw - intPart)) ? o : b, 0);
     const setWeight = (i, f) => setLw(Math.min(250, parseFloat((i + f).toFixed(4))));
@@ -1198,7 +1198,7 @@ function ExerciseEntryRow({ ex, logs, sessionStartTime, onSave, onFinish, isLast
         const doSave = async () => {
             setIsSaving(true);
             try {
-                await onSave(ex.id, num, state.w, state.r, isSuperset, undefined, perHand ? (state.l != null ? state.l : state.r) : undefined);
+                await onSave(ex.id, num, state.w, state.r, isSuperset, undefined, perHand ? (state.l != null ? state.l : state.r) : undefined, !isDoneSet && num === lastSetNum);
                 if (!isDoneSet) {
                     if (num===1 && !done.s2) setS2(p=>({...p, w: state.w}));
                     // הסט האחרון המוצג בפועל (הרגיל או האחרון מבין הנוספים) — רק בסיומו עוברים אוטומטית לתרגיל הבא
@@ -1828,7 +1828,7 @@ const appendSkipReason = (prev, txt) => { const t = (txt||'').trim(); return t ?
 const SKIP_QUICK_REASONS = ['עשיתי תרגיל חלופי', 'כאב', 'ציוד תפוס', 'חוסר זמן'];
 // חלון הדילוג: בוחרים סיבה (לא חובה — צ'יפ ו/או טקסט חופשי), ואז לוחצים על אחד משני כפתורי הפעולה הגדולים —
 // "דלג על הסט" או "דלג על כל התרגיל". במסך הראשי (בלי setLabel) יש רק "דלג על התרגיל".
-const SkipReasonModal = ({ title, onConfirm, onCancel, setLabel=null }) => {
+const SkipReasonModal = ({ title, onConfirm, onCancel, setLabel=null, warning=null, confirmLabel=null }) => {
     const [txt, setTxt] = useState('');
     const [chip, setChip] = useState(null);
     const reason = () => [chip, txt.trim()].filter(Boolean).join(' — ');
@@ -1836,6 +1836,7 @@ const SkipReasonModal = ({ title, onConfirm, onCancel, setLabel=null }) => {
         <div dir="rtl" className="fixed inset-0 z-[400] bg-black/50 flex items-end sm:items-center justify-center p-3" onClick={onCancel}>
             <div className="w-full max-w-md bg-white rounded-3xl p-4 shadow-2xl" onClick={e=>e.stopPropagation()}>
                 <div className="text-[15px] font-black text-slate-800 mb-0.5">דילוג{title ? ` — ${title}` : ''}</div>
+                {warning && <div className="text-[13px] font-black text-red-700 bg-red-50 border border-red-200 rounded-2xl p-3 mb-2 leading-snug">⚠️ {warning}</div>}
                 <div className="text-[12px] font-bold text-slate-400 mb-2">סיבה (לא חובה) — תופיע בהיסטוריה</div>
                 <div className="flex flex-wrap gap-2 mb-2">
                     {SKIP_QUICK_REASONS.map(r => (
@@ -1847,7 +1848,7 @@ const SkipReasonModal = ({ title, onConfirm, onCancel, setLabel=null }) => {
                     className="w-full bg-amber-50/60 border border-amber-200 rounded-2xl p-3 text-[14px] font-bold text-slate-700 outline-none focus:ring-2 focus:ring-amber-400 resize-none" />
                 <div className="flex flex-col gap-2 mt-3">
                     {setLabel && <button onClick={()=>onConfirm(reason(), 'set')} className="w-full py-3 rounded-2xl bg-orange-500 text-white font-black text-[15px] active:scale-95">דלג על {setLabel}</button>}
-                    <button onClick={()=>onConfirm(reason(), 'exercise')} className={`w-full py-3 rounded-2xl font-black text-[15px] active:scale-95 ${setLabel ? 'bg-slate-800 text-white' : 'bg-orange-500 text-white'}`}>{setLabel ? 'דלג על כל התרגיל' : 'דלג על התרגיל'}</button>
+                    <button onClick={()=>onConfirm(reason(), 'exercise')} className={`w-full py-3 rounded-2xl font-black text-[15px] active:scale-95 ${confirmLabel ? 'bg-red-600 text-white' : setLabel ? 'bg-slate-800 text-white' : 'bg-orange-500 text-white'}`}>{confirmLabel || (setLabel ? 'דלג על כל התרגיל' : 'דלג על התרגיל')}</button>
                     <button onClick={onCancel} className="w-full py-2 rounded-2xl bg-slate-100 text-slate-500 font-black text-[14px] active:scale-95">ביטול</button>
                 </div>
             </div>
@@ -4726,10 +4727,10 @@ function App() {
                 _file: blob
             };
         });
-        const startIdx = musicListRef.current.length;
-        setMusicIndex(startIdx);
+        // v10.75: new songs go to the top of the playlist. While playing, the marker stays on the current song
+        if (musicPlayingRef.current) setMusicIndex(i => i + newItems.length); else setMusicIndex(0);
         setMusicList(prev => {
-            const next = [...prev, ...newItems.map(({id,name,type,url})=>({id,name,type,url}))];
+            const next = [...newItems.map(({id,name,type,url})=>({id,name,type,url})), ...prev];
             LS.set('gym-music-list', next.map(({id,name,type})=>({id,name,type})));
             return next;
         });
@@ -5134,7 +5135,7 @@ function App() {
         } catch (e) {}
     };
 
-    const handleSaveSet = (exId,setNum,weight,reps,isSuperset,reason,repsL) => {
+    const handleSaveSet = (exId,setNum,weight,reps,isSuperset,reason,repsL,isFinal=false) => {
         setAutoTransitionSplash(null); // סגירת הופ-אפ המשקל האוטומטי (אם פתוח) בלחיצה על סיום/עדכן של כל סט
         const wst = sstRef.current;
         const newLog = {id:crypto.randomUUID(), exId, setNum, weight, reps, timestamp:new Date().toISOString(), session:wst, ...(repsL != null ? {repsL} : {}), ...((reason||'').trim() ? {reason:reason.trim()} : {})};
@@ -5157,7 +5158,8 @@ function App() {
         const prevRt = restTimersRef.current[exId] || 0, prevTot = restTotalsRef.current[exId] || 0;
         const catchUp = setNum === 2 && !isSuperset && prevRt > 0 && prevTot > 0 && (prevTot - prevRt) <= 12;
         const isSkipLog = weight === 0 && reps === 0; // סט שדולג ("דלג") — אין לו מנוחה ואין לו טיימר
-        if (catchUp || isSkipLog) {
+        // v10.75: closing the exercise's last set stops its timer - no timer keeps running on a finished exercise
+        if (catchUp || isSkipLog || isFinal) {
             setRestTimers(prev => { const n = {...prev}; delete n[exId]; return n; });
             setRestTimerTotals(prev => { const n = {...prev}; delete n[exId]; return n; });
         } else {
@@ -5564,6 +5566,22 @@ function App() {
     },[view,nextIncompleteIndex]);
 
     const [skipGroupDlg, setSkipGroupDlg] = useState(null);
+    const [skipWorkoutDlg, setSkipWorkoutDlg] = useState(false);
+    // v10.75: skip the whole workout - every exercise not done yet is marked skipped, the workout ends and the summary opens
+    const handleSkipWorkout = (reason) => {
+        const remaining = visibleGroups.filter(g => !isGroupDone(g));
+        if (!remaining.length) return;
+        const r = (reason || '').trim();
+        if (r) setSkipReasons(prev => { const n = {...prev}; remaining.forEach(g => g.exercises.forEach(e => { n[`${workoutStartTime}:${e.id}`] = r; })); return n; });
+        const newSkipped = [...new Set([...skippedRef.current, ...remaining.map(g => g.id)])];
+        setSkippedGroups(newSkipped);
+        setIsWorkoutActive(false); setIsWorkoutComplete(true);
+        setRestTimers({}); setRestTimerTotals({});
+        if (workoutSec > 0) { LS.set('gym-last-workout-sec', workoutSec); setSessionDurations(p => ({...p, [workoutStartTime]: workoutSec})); }
+        setView('list'); setActiveGroup(null);
+        const snap = computeSummarySnapshot(logsRef.current, workoutStartTime, workoutSec, newSkipped);
+        openSummary(snap);
+    };
     // סיבות דילוג מהמסך הראשי (תרגיל שדולג כולו): { "<תחילת אימון>:<exId>": טקסט } — מוצגות בהיסטוריה בלבד
     const [skipReasons, setSkipReasons] = useState(()=>LS.get('gym-skip-reasons', {}));
     useEffect(()=>{ LS.set('gym-skip-reasons', skipReasons); },[skipReasons]);
@@ -6371,6 +6389,10 @@ function App() {
                         </div>
                     );
                 })}
+                {!allGroupsDone && visibleGroups.length > completedCount && (
+                    <button onClick={()=>setSkipWorkoutDlg(true)}
+                        className="w-full py-3 rounded-[1.6rem] border-2 border-dashed border-red-300 bg-red-50 text-red-600 font-black text-[14px] active:scale-[0.98]">⏭ דלג על כל האימון</button>
+                )}
                 {summaryData && (
                     <div onClick={()=>openSummary(summaryData)}
                         className={`flex items-center gap-3 rounded-[1.6rem] p-4 active:scale-[0.98] cursor-pointer
@@ -6388,6 +6410,12 @@ function App() {
                     </div>
                 )}
             </main>
+            {skipWorkoutDlg && (()=>{ const left = visibleGroups.length - completedCount; return (
+                <SkipReasonModal title="כל האימון" onCancel={()=>setSkipWorkoutDlg(false)}
+                    warning={`האימון יסתיים עכשיו, ו-${left} תרגילים שטרם בוצעו יסומנו כמדולגים. סטים שכבר נרשמו נשמרים.`}
+                    confirmLabel={`דלג על כל האימון (${left} תרגילים)`}
+                    onConfirm={txt=>{ setSkipWorkoutDlg(false); handleSkipWorkout(txt); }} />
+            ); })()}
             {skipGroupDlg && <SkipReasonModal title={skipGroupDlg.title} onCancel={()=>setSkipGroupDlg(null)}
                 onConfirm={txt=>{ const g=skipGroupDlg; setSkipGroupDlg(null); if ((txt||'').trim()) setSkipReasons(prev=>{ const n={...prev}; g.exercises.forEach(e=>{ n[`${workoutStartTime}:${e.id}`]=txt.trim(); }); return n; }); handleSkipGroup(g.id); }} />}
 

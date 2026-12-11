@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gym-tracker-10.74';
+const CACHE_NAME = 'gym-tracker-10.75';
 
 self.addEventListener('install', e => {
     self.skipWaiting();
