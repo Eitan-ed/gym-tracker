@@ -829,7 +829,8 @@ const DualPicker = ({ title, w, r, l, perHand, autoCloseAllowed, onApply, onClos
     const selectField = f => { if (f === field) return; commit(); setField(f); };
     const press = k => {
         if (k === '⌫') { setBuf(b => b.slice(0, -1)); return; }
-        if (k === '.') { if (field !== 'w') return; setBuf(b => b.includes('.') ? b : (b || '0') + '.'); return; }
+        // ".5" adds half a kilo: to what was typed, or to the whole part of the current weight
+        if (k === '.5') { if (field !== 'w') return; setBuf(b => { const base = b || String(Math.floor(lw + 1e-9)); return base.includes('.') || parseFloat(base) + 0.5 > 250 ? b : base + '.5'; }); return; }
         setBuf(b => {
             const nb = b === '0' ? k : b + k;
             if (field === 'w') { const [i, d] = nb.split('.'); if (i.length > 3 || (d && d.length > 2) || parseFloat(nb) > 250) return b; return nb; }
@@ -851,7 +852,14 @@ const DualPicker = ({ title, w, r, l, perHand, autoCloseAllowed, onApply, onClos
             <span className="text-[30px] font-black text-slate-900 leading-tight tabular-nums" dir="ltr">{shown(f, val)}{field === f && <span className="inline-block w-[2px] h-6 bg-slate-400 align-middle mr-0.5 animate-pulse" />}</span>
         </button>
     );
-    const KEYS = ['1','2','3','4','5','6','7','8','9','.','0','⌫'];
+    const KEYS = ['1','2','3','4','5','6','7','8','9','.5','0','⌫'];
+    // quick steps on the active field: weight +/-1 and +/-0.5, reps +/-1
+    const nudge = d => {
+        const v = commit();
+        if (field === 'w') setLw(normW(v.w + d));
+        else if (Number.isInteger(d)) { setTouched(true); if (field === 'r') { const nv = normR(v.r + d); setLl(prev => (prev === v.r ? nv : prev)); setLr(nv); } else setLl(normR(v.l + d)); }
+    };
+    const STEPS = [-1, -0.5, 0.5, 1];
     return ReactDOM.createPortal(
         <div className="fixed inset-0 z-[800] flex items-end" onClick={onClose}>
             <div className="absolute inset-0 bg-slate-900/50" />
@@ -864,10 +872,16 @@ const DualPicker = ({ title, w, r, l, perHand, autoCloseAllowed, onApply, onClos
                     {fieldBtn('r', perHand ? 'חזרות ימין' : 'חזרות', lr, 'border-emerald-600', 'text-emerald-700')}
                     {perHand && fieldBtn('l', 'חזרות שמאל', ll, 'border-fuchsia-600', 'text-fuchsia-700')}
                 </div>
-                <div className="mx-5 mt-3 grid grid-cols-3 gap-1.5" dir="ltr">
+                <div className="mx-5 mt-3 grid grid-cols-4 gap-1.5" dir="ltr">
+                    {STEPS.map(d => (
+                        <button key={d} onClick={() => nudge(d)} disabled={field !== 'w' && !Number.isInteger(d)}
+                            className={`min-h-[46px] rounded-xl font-black text-[18px] active:scale-95 disabled:opacity-30 ${d > 0 ? 'bg-emerald-50 text-emerald-700 active:bg-emerald-100' : 'bg-rose-50 text-rose-600 active:bg-rose-100'}`}>{d > 0 ? '+' + d : String(d).replace('-', '−')}</button>
+                    ))}
+                </div>
+                <div className="mx-5 mt-1.5 grid grid-cols-3 gap-1.5" dir="ltr">
                     {KEYS.map(k => (
                         <button key={k} onClick={() => press(k)} aria-label={k === '⌫' ? 'מחק' : k}
-                            disabled={k === '.' && field !== 'w'}
+                            disabled={k === '.5' && field !== 'w'}
                             className="min-h-[52px] rounded-xl bg-slate-100 text-slate-900 font-black text-[24px] active:scale-95 active:bg-slate-200 disabled:opacity-30">{k}</button>
                     ))}
                 </div>
