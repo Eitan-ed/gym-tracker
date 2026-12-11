@@ -37,7 +37,7 @@
 <div id="root"></div>
 <script id="app-source" type="text/plain">
 const { useState, useEffect, useMemo, useCallback, memo } = React;
-const APP_VERSION = '10.75';
+const APP_VERSION = '10.76';
 // כל התאריכים בפורמט d.m.yy — בלי אפס מוביל ביום/חודש ושנה בשתי ספרות (27.4.26)
 (function(){
     const dOrig = Date.prototype.toLocaleDateString, sOrig = Date.prototype.toLocaleString;
@@ -807,64 +807,81 @@ const Drum = ({ options, value, onPick, onTapSelected=null, fmt=(o=>o), tone='te
         </div>
     );
 };
+// v10.76: number keypad instead of wheels - tap a field (weight / reps), type the value, confirm. Cancel and confirm side by side at the bottom
 const DualPicker = ({ title, w, r, l, perHand, autoCloseAllowed, onApply, onClose, stepWeight=null, repsStep=1 }) => {
     const [lw, setLw] = useState(w), [lr, setLr] = useState(r), [ll, setLl] = useState(l != null ? l : r);
     const [touched, setTouched] = useState(false);
     const [auto, setAuto] = useState(() => LS.get('gym-auto-close-set', true));
-    const wInt = useMemo(() => { const o = []; for (let v = 0; v <= 250; v++) o.push(v); return o; }, []);
-    const repsOpts = useMemo(() => { const o = []; for (let v = 1; v <= 120; v++) o.push(v); return o; }, []);
-    const intPart = Math.floor(lw + 1e-9);
-    const fracPart = FRAC_D.reduce((b, o) => Math.abs(o - (lw - intPart)) < Math.abs(b - (lw - intPart)) ? o : b, 0);
-    const setWeight = (i, f) => setLw(Math.min(250, parseFloat((i + f).toFixed(4))));
-    const pickReps = v => { setTouched(true); setLl(prev => (prev === lr ? v : prev)); setLr(v); };
-    const pickLeft = v => { setTouched(true); setLl(v); };
-    const confirm = () => { LS.set('gym-auto-close-set', auto); onApply(lw, lr, perHand ? ll : undefined, { repsTouched: touched, autoClose: auto && autoCloseAllowed }); };
-    const band = { top: DRUM_HALF * DRUM_H + 'px', height: DRUM_H + 'px', background:'rgba(59,130,246,0.07)', borderTop:'2px solid rgba(59,130,246,0.3)', borderBottom:'2px solid rgba(59,130,246,0.3)' };
-    const head = (t, cls) => <div className={`text-center text-[13px] font-black rounded-xl py-1 ${cls}`}>{t}</div>;
+    const [field, setField] = useState('w');
+    const [buf, setBuf] = useState(''); // what was typed in the active field; empty = nothing typed yet (shows the current value)
+    const normW = v => Math.min(250, Math.max(0, Math.round(v * 4) / 4));
+    const normR = v => Math.min(120, Math.max(1, Math.round(v)));
+    // the typed text of the active field, turned into a value (null = nothing usable typed)
+    const typed = () => { if (!buf) return null; const n = parseFloat(buf); return isNaN(n) ? null : n; };
+    const commit = () => {
+        const n = typed(); if (n == null) return { w: lw, r: lr, l: ll };
+        const out = { w: lw, r: lr, l: ll };
+        if (field === 'w') { out.w = normW(n); setLw(out.w); }
+        else if (n >= 1) { const v = normR(n); if (field === 'r') { setLl(prev => (prev === lr ? v : prev)); out.l = (ll === lr ? v : ll); out.r = v; setLr(v); } else { out.l = v; setLl(v); } setTouched(true); }
+        setBuf('');
+        return out;
+    };
+    const selectField = f => { if (f === field) return; commit(); setField(f); };
+    const press = k => {
+        if (k === '⌫') { setBuf(b => b.slice(0, -1)); return; }
+        if (k === '.') { if (field !== 'w') return; setBuf(b => b.includes('.') ? b : (b || '0') + '.'); return; }
+        setBuf(b => {
+            const nb = b === '0' ? k : b + k;
+            if (field === 'w') { const [i, d] = nb.split('.'); if (i.length > 3 || (d && d.length > 2) || parseFloat(nb) > 250) return b; return nb; }
+            if (nb.length > 3 || parseInt(nb, 10) > 120) return b;
+            return nb;
+        });
+        if (field !== 'w') setTouched(true);
+    };
+    const confirm = () => {
+        const v = commit();
+        LS.set('gym-auto-close-set', auto);
+        onApply(v.w, v.r, perHand ? v.l : undefined, { repsTouched: touched || (field !== 'w' && typed() != null), autoClose: auto && autoCloseAllowed });
+    };
+    const shown = (f, val) => field === f && buf ? buf : String(val);
+    const fieldBtn = (f, label, val, ring, tone) => (
+        <button key={f} onClick={() => selectField(f)}
+            className={`flex-1 min-h-[68px] rounded-2xl flex flex-col items-center justify-center active:scale-[0.98] ${field === f ? `border-[3px] ${ring} bg-slate-50` : 'border-2 border-slate-200 bg-white'}`}>
+            <span className={`text-[13px] font-black ${tone}`}>{label}</span>
+            <span className="text-[30px] font-black text-slate-900 leading-tight tabular-nums" dir="ltr">{shown(f, val)}{field === f && <span className="inline-block w-[2px] h-6 bg-slate-400 align-middle mr-0.5 animate-pulse" />}</span>
+        </button>
+    );
+    const KEYS = ['1','2','3','4','5','6','7','8','9','.','0','⌫'];
     return ReactDOM.createPortal(
         <div className="fixed inset-0 z-[800] flex items-end" onClick={onClose}>
             <div className="absolute inset-0 bg-slate-900/50" />
             <div className="relative w-full bg-white rounded-t-3xl shadow-2xl" onClick={e => e.stopPropagation()} dir="rtl">
-                <div className="flex justify-between items-center px-5 pt-4 pb-2">
+                <div className="px-5 pt-4 pb-2">
                     <span className="text-base font-black text-slate-700">{title}</span>
-                    <div className="flex gap-2">
-                        <button onClick={onClose} className="px-4 py-2 bg-slate-100 text-slate-600 rounded-2xl font-black text-sm active:scale-95">ביטול</button>
-                    </div>
                 </div>
-                <div className="mx-5 mt-1 flex gap-5" dir="rtl">
-                    <div style={{ flex: 2 }}>{head('משקל (ק״ג)', 'bg-blue-600 text-white')}</div>
-                    <div style={{ flex: perHand ? 2 : 1 }}>{head(perHand ? 'חזרות: ימין | שמאל' : 'חזרות', 'bg-emerald-600 text-white')}</div>
+                <div className="mx-5 mt-1 flex gap-2" dir="rtl">
+                    {fieldBtn('w', 'משקל (ק״ג)', lw, 'border-blue-600', 'text-blue-700')}
+                    {fieldBtn('r', perHand ? 'חזרות ימין' : 'חזרות', lr, 'border-emerald-600', 'text-emerald-700')}
+                    {perHand && fieldBtn('l', 'חזרות שמאל', ll, 'border-fuchsia-600', 'text-fuchsia-700')}
                 </div>
-                <div className="mx-5 mb-3 mt-1 flex gap-5 items-stretch" dir="rtl" style={{ height: DRUM_VIS * DRUM_H + 'px' }}>
-                    {/* צד ימין: משקל (שלמים + שבר) */}
-                    <div className="relative flex gap-1 rounded-2xl bg-blue-50 border-2 border-blue-200" style={{ flex: 2 }} dir="ltr">
-                        <div className="absolute inset-x-0 pointer-events-none z-10" style={band} />
-                        <Drum options={wInt} value={intPart} tone="text-blue-800" onTapSelected={confirm} onPick={i => setWeight(i, fracPart)} />
-                        <div className="w-px bg-slate-200" />
-                        <Drum options={FRAC_D} value={fracPart} onTapSelected={confirm} fmt={f => '.' + String(Math.round(f * 100)).padStart(2, '0')} tone="text-blue-700" onPick={f => setWeight(intPart, f)} />
-                    </div>
-                    {/* צד שמאל: חזרות (ובמצב יד-יד: ימין ושמאל) */}
-                    <div className="relative flex gap-1 rounded-2xl bg-emerald-50 border-2 border-emerald-200" style={{ flex: perHand ? 2 : 1 }} dir="ltr">
-                        <div className="absolute inset-x-0 pointer-events-none z-10" style={band} />
-                        {perHand && <Drum options={repsOpts} value={ll} onTapSelected={confirm} onPick={pickLeft} tone="text-fuchsia-700" />}
-                        <Drum options={repsOpts} value={lr} tone="text-emerald-800" onTapSelected={confirm} onPick={pickReps} />
-                    </div>
-                </div>
-                {/* חצים לפי המרווחים של התרגיל: הירוק ▲ והאדום ▼ (מיקומם הוחלף), וכפתור האישור באמצע ביניהם */}
-                <div className="mx-5 mb-3 flex gap-2 items-stretch" dir="rtl">
-                    <button onClick={() => setLw(stepWeight ? stepWeight(lw, 1) : Math.min(250, lw + 1))} className="flex-1 py-3 rounded-xl bg-emerald-50 text-emerald-600 font-black text-xl active:scale-95 active:bg-emerald-100">▲</button>
-                    <button onClick={() => setLw(stepWeight ? stepWeight(lw, -1) : Math.max(0, lw - 1))} className="flex-1 py-3 rounded-xl bg-rose-50 text-rose-500 font-black text-xl active:scale-95 active:bg-rose-100">▼</button>
-                    <button onClick={confirm} className="flex-[1.4] py-3 bg-slate-900 text-white rounded-xl font-black text-base active:scale-95 shadow">אישור ✓</button>
-                    <button onClick={() => pickReps(Math.min(120, lr + repsStep))} className="flex-1 py-3 rounded-xl bg-emerald-50 text-emerald-600 font-black text-xl active:scale-95 active:bg-emerald-100">▲</button>
-                    <button onClick={() => pickReps(Math.max(1, lr - repsStep))} className="flex-1 py-3 rounded-xl bg-rose-50 text-rose-500 font-black text-xl active:scale-95 active:bg-rose-100">▼</button>
+                <div className="mx-5 mt-3 grid grid-cols-3 gap-1.5" dir="ltr">
+                    {KEYS.map(k => (
+                        <button key={k} onClick={() => press(k)} aria-label={k === '⌫' ? 'מחק' : k}
+                            disabled={k === '.' && field !== 'w'}
+                            className="min-h-[52px] rounded-xl bg-slate-100 text-slate-900 font-black text-[24px] active:scale-95 active:bg-slate-200 disabled:opacity-30">{k}</button>
+                    ))}
                 </div>
                 {autoCloseAllowed && (
-                    <label className="mx-5 mb-4 flex items-center gap-2 text-[12px] font-black text-slate-600" dir="rtl">
+                    <label className="mx-5 mt-3 flex items-center gap-2 text-[12px] font-black text-slate-600" dir="rtl">
                         <input type="checkbox" checked={auto} onChange={e => setAuto(e.target.checked)} className="w-4 h-4" />
-                        סגור את הסט אוטומטית כשבוחרים חזרות (בסט הפעיל בלבד)
+                        סגור את הסט אוטומטית כשמזינים חזרות (בסט הפעיל בלבד)
                     </label>
                 )}
-                <div className="h-3" />
+                <div className="mx-5 mt-3 mb-4 flex gap-2" dir="rtl">
+                    <button onClick={confirm} className="flex-[2] min-h-[56px] bg-slate-900 text-white rounded-2xl font-black text-lg active:scale-95 shadow-lg">אישור ✓</button>
+                    <button onClick={onClose} className="flex-1 min-h-[56px] bg-slate-100 text-slate-600 rounded-2xl font-black text-base active:scale-95">ביטול</button>
+                </div>
+                <div className="h-2" />
             </div>
         </div>,
         document.body
@@ -1828,8 +1845,9 @@ const appendSkipReason = (prev, txt) => { const t = (txt||'').trim(); return t ?
 const SKIP_QUICK_REASONS = ['עשיתי תרגיל חלופי', 'כאב', 'ציוד תפוס', 'חוסר זמן'];
 // חלון הדילוג: בוחרים סיבה (לא חובה — צ'יפ ו/או טקסט חופשי), ואז לוחצים על אחד משני כפתורי הפעולה הגדולים —
 // "דלג על הסט" או "דלג על כל התרגיל". במסך הראשי (בלי setLabel) יש רק "דלג על התרגיל".
-const SkipReasonModal = ({ title, onConfirm, onCancel, setLabel=null, warning=null, confirmLabel=null }) => {
+const SkipReasonModal = ({ title, onConfirm, onCancel, setLabel=null, warning=null, confirmLabel=null, onSkipWorkout=null, workoutLeft=0 }) => {
     const [txt, setTxt] = useState('');
+    const [askWorkout, setAskWorkout] = useState(false); // v10.76: warning step before skipping the whole workout
     const [chip, setChip] = useState(null);
     const reason = () => [chip, txt.trim()].filter(Boolean).join(' — ');
     return ReactDOM.createPortal(
@@ -1849,6 +1867,14 @@ const SkipReasonModal = ({ title, onConfirm, onCancel, setLabel=null, warning=nu
                 <div className="flex flex-col gap-2 mt-3">
                     {setLabel && <button onClick={()=>onConfirm(reason(), 'set')} className="w-full py-3 rounded-2xl bg-orange-500 text-white font-black text-[15px] active:scale-95">דלג על {setLabel}</button>}
                     <button onClick={()=>onConfirm(reason(), 'exercise')} className={`w-full py-3 rounded-2xl font-black text-[15px] active:scale-95 ${confirmLabel ? 'bg-red-600 text-white' : setLabel ? 'bg-slate-800 text-white' : 'bg-orange-500 text-white'}`}>{confirmLabel || (setLabel ? 'דלג על כל התרגיל' : 'דלג על התרגיל')}</button>
+                    {onSkipWorkout && workoutLeft > 0 && !askWorkout && <button onClick={()=>setAskWorkout(true)} className="w-full py-3 rounded-2xl border-2 border-dashed border-red-300 bg-red-50 text-red-600 font-black text-[15px] active:scale-95">⏭ דלג על כל האימון</button>}
+                    {askWorkout && (<>
+                        <div className="text-[13px] font-black text-red-700 bg-red-50 border border-red-200 rounded-2xl p-3 leading-snug">⚠️ האימון יסתיים עכשיו, ו-{workoutLeft} תרגילים שטרם בוצעו יסומנו כמדולגים. סטים שכבר נרשמו נשמרים.</div>
+                        <div className="flex gap-2">
+                            <button onClick={()=>onSkipWorkout(reason())} className="flex-[2] py-3 rounded-2xl bg-red-600 text-white font-black text-[15px] active:scale-95">כן, דלג על כל האימון ({workoutLeft})</button>
+                            <button onClick={()=>setAskWorkout(false)} className="flex-1 py-3 rounded-2xl bg-slate-100 text-slate-600 font-black text-[14px] active:scale-95">חזור</button>
+                        </div>
+                    </>)}
                     <button onClick={onCancel} className="w-full py-2 rounded-2xl bg-slate-100 text-slate-500 font-black text-[14px] active:scale-95">ביטול</button>
                 </div>
             </div>
@@ -1859,7 +1885,7 @@ const SkipReasonModal = ({ title, onConfirm, onCancel, setLabel=null, warning=nu
 const _finTimerStyles = new WeakSet();
 const isTimerFin = o => !!o && _finTimerStyles.has(o);
 
-const DetailView = memo(function DetailView({ group, logs, notes, onSaveNote, images, onSaveImage, onRemoveImage, videos, onSaveVideo, onDeleteVideo, uploadedVideos={}, onUploadVideo=null, onDeleteUploadedVideo=null, onBack, onFinish, onSave, sessionStartTime, restTimers, restTimerTotals, scrollToExId, onScrollDone, onDeleteLog, requestConfirm, groupIdx=0, totalGroups=1, nextGroup=null, prevGroup=null, onNavigateTo, musicList=[], musicPlaying=false, onMusicToggle=null, weightStepsOverrides={}, onOpenSummary=null, allGroupsDone=false, devNotes={}, devNotesDone={}, onSaveDevNote=null,
+const DetailView = memo(function DetailView({ onSkipWorkout=null, skipWorkoutLeft=0, group, logs, notes, onSaveNote, images, onSaveImage, onRemoveImage, videos, onSaveVideo, onDeleteVideo, uploadedVideos={}, onUploadVideo=null, onDeleteUploadedVideo=null, onBack, onFinish, onSave, sessionStartTime, restTimers, restTimerTotals, scrollToExId, onScrollDone, onDeleteLog, requestConfirm, groupIdx=0, totalGroups=1, nextGroup=null, prevGroup=null, onNavigateTo, musicList=[], musicPlaying=false, onMusicToggle=null, weightStepsOverrides={}, onOpenSummary=null, allGroupsDone=false, devNotes={}, devNotesDone={}, onSaveDevNote=null,
     workoutSec=0, isWorkoutActive=false, onToggleWorkout=null, customNames={}, setCustomNames=null, customHowTo={}, setCustomHowTo=null, customTips={}, setCustomTips=null, warmupEmbed={}, onUpdateSettings=null,
     allGroups=[], skippedGroups=[], onMoveGroup=null, imageZoom={}, onZoomImage=null, returnGroup=null, onReturn=null, onHideGroup=null }) {
     const handleWarmupOpened = (exId) => {
@@ -2618,6 +2644,7 @@ const DetailView = memo(function DetailView({ group, logs, notes, onSaveNote, im
             )}
         </div>
         {skipDlg && <SkipReasonModal title={skipDlg.title} setLabel={skipDlg.setLabel} onCancel={()=>setSkipDlg(null)}
+            onSkipWorkout={onSkipWorkout ? (txt)=>{ setSkipDlg(null); onSkipWorkout(txt); } : null} workoutLeft={skipWorkoutLeft}
             onConfirm={(txt, scope)=>{ const d=skipDlg; setSkipDlg(null); if (scope==='exercise' && d.goAll) d.goAll(txt); else d.go(txt); }} />}
         {lightbox && (
             <div className="fixed inset-0 z-[500] bg-black/90 flex items-center justify-center p-4" onClick={()=>setLightbox(null)}>
@@ -5566,7 +5593,6 @@ function App() {
     },[view,nextIncompleteIndex]);
 
     const [skipGroupDlg, setSkipGroupDlg] = useState(null);
-    const [skipWorkoutDlg, setSkipWorkoutDlg] = useState(false);
     // v10.75: skip the whole workout - every exercise not done yet is marked skipped, the workout ends and the summary opens
     const handleSkipWorkout = (reason) => {
         const remaining = visibleGroups.filter(g => !isGroupDone(g));
@@ -6216,7 +6242,7 @@ function App() {
         </div>
     );
 
-    if (view==='detail'&&activeGroup) { const _gi=visibleGroups.findIndex(g=>g.id===activeGroup.id); const _next=visibleGroups[_gi+1]||null; const _prev=_gi>0?visibleGroups[_gi-1]:null; return <div className="max-w-md mx-auto h-screen flex flex-col overflow-hidden shadow-2xl" dir="rtl">{appTitleBar}{overlays}<DetailView group={activeGroup} logs={logs} restTimers={restTimers} restTimerTotals={restTimerTotals} sessionStartTime={workoutStartTime} notes={notes} onSaveNote={handleSaveNote} images={images} onSaveImage={handleSaveImage} onRemoveImage={handleRemoveImage} videos={videos} onSaveVideo={handleSaveVideo} onDeleteVideo={handleDeleteVideo} uploadedVideos={uploadedVideos} onUploadVideo={handleUploadVideo} onDeleteUploadedVideo={handleDeleteUploadedVideo} onBack={()=>{setView('list');setActiveGroup(null);}} onFinish={handleExerciseComplete} onSave={handleSaveSet} scrollToExId={scrollToExId} onScrollDone={()=>setScrollToExId(null)} onDeleteLog={handleDeleteLog} requestConfirm={requestConfirm} groupIdx={_gi} totalGroups={visibleGroups.length} nextGroup={_next} prevGroup={_prev} onNavigateTo={(g)=>{ if (!returnGroup && activeGroup && activeGroup.id!==g.id) setReturnGroup(activeGroup); clearFinishedTimers(g); setActiveGroup(g);setScrollToExId(g.exercises[0].id);}} returnGroup={returnGroup} onReturn={()=>{ const r=returnGroup; setReturnGroup(null); if(r){ setActiveGroup(r); setScrollToExId(r.exercises[0].id); } }} musicList={musicList} musicPlaying={musicPlaying} onMusicToggle={()=>setMusicPanelOpen(o=>!o)} weightStepsOverrides={settings.weightSteps||{}} onOpenSummary={handleOpenSummaryManual} allGroupsDone={allGroupsDone} workoutSec={workoutSec} isWorkoutActive={isWorkoutActive} onToggleWorkout={()=>setIsWorkoutActive(v=>!v)} customNames={customNames} setCustomNames={setCustomNames} customHowTo={customHowTo} setCustomHowTo={setCustomHowTo} customTips={customTips} setCustomTips={setCustomTips} warmupEmbed={settings.warmupEmbed||{}} onUpdateSettings={handleUpdateSettings} devNotes={devNotes} devNotesDone={devNotesDone} onSaveDevNote={handleSaveDevNote} allGroups={visibleGroups} skippedGroups={skippedGroups} onMoveGroup={handleReorderClick} imageZoom={imageZoom} onZoomImage={handleZoomImage} onHideGroup={(g)=>requestConfirm('להסתיר את התרגיל? הוא יוסר לצמיתות מרשימת התרגילים (אפשר להחזיר בניהול ← תרגילים)', ()=>{ g.exercises.forEach(ex=>handleToggleExercise(ex.id)); setActiveGroup(null); setView('list'); })} /></div>; }
+    if (view==='detail'&&activeGroup) { const _gi=visibleGroups.findIndex(g=>g.id===activeGroup.id); const _next=visibleGroups[_gi+1]||null; const _prev=_gi>0?visibleGroups[_gi-1]:null; return <div className="max-w-md mx-auto h-screen flex flex-col overflow-hidden shadow-2xl" dir="rtl">{appTitleBar}{overlays}<DetailView onSkipWorkout={handleSkipWorkout} skipWorkoutLeft={visibleGroups.filter(g => !isGroupDone(g)).length} group={activeGroup} logs={logs} restTimers={restTimers} restTimerTotals={restTimerTotals} sessionStartTime={workoutStartTime} notes={notes} onSaveNote={handleSaveNote} images={images} onSaveImage={handleSaveImage} onRemoveImage={handleRemoveImage} videos={videos} onSaveVideo={handleSaveVideo} onDeleteVideo={handleDeleteVideo} uploadedVideos={uploadedVideos} onUploadVideo={handleUploadVideo} onDeleteUploadedVideo={handleDeleteUploadedVideo} onBack={()=>{setView('list');setActiveGroup(null);}} onFinish={handleExerciseComplete} onSave={handleSaveSet} scrollToExId={scrollToExId} onScrollDone={()=>setScrollToExId(null)} onDeleteLog={handleDeleteLog} requestConfirm={requestConfirm} groupIdx={_gi} totalGroups={visibleGroups.length} nextGroup={_next} prevGroup={_prev} onNavigateTo={(g)=>{ if (!returnGroup && activeGroup && activeGroup.id!==g.id) setReturnGroup(activeGroup); clearFinishedTimers(g); setActiveGroup(g);setScrollToExId(g.exercises[0].id);}} returnGroup={returnGroup} onReturn={()=>{ const r=returnGroup; setReturnGroup(null); if(r){ setActiveGroup(r); setScrollToExId(r.exercises[0].id); } }} musicList={musicList} musicPlaying={musicPlaying} onMusicToggle={()=>setMusicPanelOpen(o=>!o)} weightStepsOverrides={settings.weightSteps||{}} onOpenSummary={handleOpenSummaryManual} allGroupsDone={allGroupsDone} workoutSec={workoutSec} isWorkoutActive={isWorkoutActive} onToggleWorkout={()=>setIsWorkoutActive(v=>!v)} customNames={customNames} setCustomNames={setCustomNames} customHowTo={customHowTo} setCustomHowTo={setCustomHowTo} customTips={customTips} setCustomTips={setCustomTips} warmupEmbed={settings.warmupEmbed||{}} onUpdateSettings={handleUpdateSettings} devNotes={devNotes} devNotesDone={devNotesDone} onSaveDevNote={handleSaveDevNote} allGroups={visibleGroups} skippedGroups={skippedGroups} onMoveGroup={handleReorderClick} imageZoom={imageZoom} onZoomImage={handleZoomImage} onHideGroup={(g)=>requestConfirm('להסתיר את התרגיל? הוא יוסר לצמיתות מרשימת התרגילים (אפשר להחזיר בניהול ← תרגילים)', ()=>{ g.exercises.forEach(ex=>handleToggleExercise(ex.id)); setActiveGroup(null); setView('list'); })} /></div>; }
     if (view==='exercises') return <div className="max-w-md mx-auto h-screen flex flex-col overflow-hidden shadow-2xl" dir="rtl">{appTitleBar}{overlays}<ExercisesListView logs={logs} images={images} onBack={()=>setView('list')} onNavigateToGroup={(g)=>{setActiveGroup(g);navigateTo('detail');setScrollToExId(g.exercises[0].id);}} devNotes={devNotes} devNotesDone={devNotesDone} onSaveDevNote={handleSaveDevNote} /></div>;
     if (view==='history') return <div className="max-w-md mx-auto h-screen flex flex-col overflow-hidden shadow-2xl" dir="rtl">{appTitleBar}{overlays}<HistoryView logs={logs} sessionDurations={sessionDurations} bodyweightLog={bodyweightLog} workoutNotes={workoutNotes} onBack={()=>setView('list')} onDeleteDate={handleDeleteDate} onDeleteOne={handleDeleteLog} requestConfirm={requestConfirm} devNotes={devNotes} devNotesDone={devNotesDone} onSaveDevNote={handleSaveDevNote} onShowDaySummary={handleShowDaySummary} skipReasons={skipReasons} /></div>;
     if (view==='manage')  return <div className="max-w-md mx-auto h-screen flex flex-col overflow-hidden shadow-2xl" dir="rtl">{appTitleBar}{overlays}<ManageView  logs={logs} notes={notes} images={images} videos={videos} settings={settings} sessionStartTime={sessionStartTime} sessionEndTime={sessionEndTime} groupOrder={groupOrder} onUpdateSettings={handleUpdateSettings} onBack={()=>setView('list')} onBackToPrev={backToPrev} canBackToPrev={prevView !== 'manage' && prevView !== view} requestConfirm={requestConfirm} showToast={showToast} setLogs={setLogs} setNotes={setNotes} setImages={setImages} setVideos={setVideos} setSessionStartTime={setSessionStartTime} setSessionEndTime={setSessionEndTime} setGroupOrder={setGroupOrder} musicList={musicList} onMusicUpload={handleMusicUpload} onMusicRemoveOne={handleMusicRemoveOne} onMusicRemoveAll={handleMusicRemoveAll} onMusicMove={handleMusicMove} onMusicPlay={(t)=>{ const a=audioRef.current; if(!a)return; if(musicPlaying&&musicList[musicIndex]?.id===t.id){a.pause();}else{ const idx=musicList.findIndex(m=>m.id===t.id); if(idx>=0){setMusicIndex(idx); a.src=t.url; a.load(); a.play().catch(()=>{}); } } }} musicPlayingId={musicPlaying?musicList[musicIndex]?.id:null} hiddenExercises={hiddenExercises} onToggleExercise={handleToggleExercise} oneTimeEx={oneTimeEx} onToggleOneTime={handleToggleOneTime} onPurgeImplemented={purgeImplementedNotes} onNavigateToGroup={(g)=>{setActiveGroup(g);navigateTo('detail');setScrollToExId(g.exercises[0].id);}} onAddExercise={handleAddCustomExercise} onDeleteCustomExercise={handleDeleteCustomExercise} onChangeCategory={handleChangeCategory} onNavigateToHistory={()=>navigateTo('history')} sessionDurations={sessionDurations} setSessionDurations={setSessionDurations} workoutNotes={workoutNotes} setWorkoutNotes={setWorkoutNotes} bodyweightLog={bodyweightLog} setBodyweightLog={setBodyweightLog} instructors={instructors} setInstructors={setInstructors} setHiddenExercises={setHiddenExercises} setSummaryData={setSummaryData} customNames={customNames} setCustomNames={setCustomNames} initialOpenSection={manageOpenSection} onClearOpenSection={()=>setManageOpenSection(null)} casualWorkouts={casualWorkouts} setCasualWorkouts={setCasualWorkouts} activeCasual={activeCasual} setActiveCasual={setActiveCasual} devNotes={devNotes} setDevNotes={setDevNotes} onSaveDevNote={handleSaveDevNote} devNotesDone={devNotesDone} setDevNotesDone={setDevNotesDone} devNotesHistory={devNotesHistory} setDevNotesHistory={setDevNotesHistory}
@@ -6389,10 +6415,6 @@ function App() {
                         </div>
                     );
                 })}
-                {!allGroupsDone && visibleGroups.length > completedCount && (
-                    <button onClick={()=>setSkipWorkoutDlg(true)}
-                        className="w-full py-3 rounded-[1.6rem] border-2 border-dashed border-red-300 bg-red-50 text-red-600 font-black text-[14px] active:scale-[0.98]">⏭ דלג על כל האימון</button>
-                )}
                 {summaryData && (
                     <div onClick={()=>openSummary(summaryData)}
                         className={`flex items-center gap-3 rounded-[1.6rem] p-4 active:scale-[0.98] cursor-pointer
@@ -6410,13 +6432,8 @@ function App() {
                     </div>
                 )}
             </main>
-            {skipWorkoutDlg && (()=>{ const left = visibleGroups.length - completedCount; return (
-                <SkipReasonModal title="כל האימון" onCancel={()=>setSkipWorkoutDlg(false)}
-                    warning={`האימון יסתיים עכשיו, ו-${left} תרגילים שטרם בוצעו יסומנו כמדולגים. סטים שכבר נרשמו נשמרים.`}
-                    confirmLabel={`דלג על כל האימון (${left} תרגילים)`}
-                    onConfirm={txt=>{ setSkipWorkoutDlg(false); handleSkipWorkout(txt); }} />
-            ); })()}
             {skipGroupDlg && <SkipReasonModal title={skipGroupDlg.title} onCancel={()=>setSkipGroupDlg(null)}
+                onSkipWorkout={txt=>{ setSkipGroupDlg(null); handleSkipWorkout(txt); }} workoutLeft={visibleGroups.length - completedCount}
                 onConfirm={txt=>{ const g=skipGroupDlg; setSkipGroupDlg(null); if ((txt||'').trim()) setSkipReasons(prev=>{ const n={...prev}; g.exercises.forEach(e=>{ n[`${workoutStartTime}:${e.id}`]=txt.trim(); }); return n; }); handleSkipGroup(g.id); }} />}
 
             <nav className="fixed bottom-0 left-0 right-0 max-w-md mx-auto backdrop-blur-md border-t px-3 pt-4 flex justify-around items-center z-50 rounded-t-3xl" style={{paddingBottom:'calc(1rem + env(safe-area-inset-bottom))', background:'#ffffff', borderTopColor:'rgba(45,74,111,0.18)', boxShadow:'0 -4px 16px rgba(0,0,0,0.1), inset 0 1px 0 rgba(255,255,255,0.4)'}}>
