@@ -37,7 +37,7 @@
 <div id="root"></div>
 <script id="app-source" type="text/plain">
 const { useState, useEffect, useMemo, useCallback, memo } = React;
-const APP_VERSION = '10.79';
+const APP_VERSION = '10.80';
 // כל התאריכים בפורמט d.m.yy — בלי אפס מוביל ביום/חודש ושנה בשתי ספרות (27.4.26)
 (function(){
     const dOrig = Date.prototype.toLocaleDateString, sOrig = Date.prototype.toLocaleString;
@@ -663,7 +663,7 @@ const Roller = memo(({ value, onChange, min=0, max=250, step=1, drumStep=null, l
     return (
         <div className="flex flex-col items-center flex-1">
             <button onClick={() => { if (onTap && !onTap()) return; if (onOpenRequest) { onOpenRequest(); return; } setOpen(true); }}
-                className={`w-full ${compact ? 'h-[26px] rounded-lg text-[19px] flex-row gap-1' : 'h-12 rounded-xl text-[22px] flex-col gap-0.5'} font-black flex items-center justify-center active:scale-95 transition-all
+                className={`w-full ${compact ? 'h-[40px] rounded-lg text-[20px] flex-row gap-1' : 'h-12 rounded-xl text-[22px] flex-col gap-0.5'} font-black flex items-center justify-center active:scale-95 transition-all
                     ${selected ? 'bg-blue-100 text-blue-700 ring-2 ring-blue-500' : isChanged ? 'bg-blue-50 text-blue-600 ring-2 ring-blue-200' : 'bg-slate-100 text-slate-800'}`}>
                 <span className={compact ? 'leading-none' : ''}>{display != null ? display : value}</span>
                 <span className={`font-black opacity-50 tracking-tighter uppercase ${compact ? 'text-[9px] leading-none' : 'text-[9px]'}`}>{isWeight ? 'קג' : label}</span>
@@ -808,7 +808,7 @@ const Drum = ({ options, value, onPick, onTapSelected=null, fmt=(o=>o), tone='te
     );
 };
 // v10.76: number keypad instead of wheels - tap a field (weight / reps), type the value, confirm. Cancel and confirm side by side at the bottom
-const DualPicker = ({ title, w, r, l, perHand, autoCloseAllowed, onApply, onClose, stepWeight=null, repsStep=1, initialField='w' }) => {
+const DualPicker = ({ title, w, r, l, perHand, autoCloseAllowed, onApply, onClose, stepWeight=null, repsStep=1, initialField='w', weightValues=null, weightStep=1 }) => {
     const [lw, setLw] = useState(w), [lr, setLr] = useState(r), [ll, setLl] = useState(l != null ? l : r);
     const [touched, setTouched] = useState(false);
     const [auto, setAuto] = useState(() => LS.get('gym-auto-close-set', true));
@@ -848,7 +848,7 @@ const DualPicker = ({ title, w, r, l, perHand, autoCloseAllowed, onApply, onClos
     const fieldBtn = (f, label, val, ring, tone) => (
         <button key={f} onClick={() => selectField(f)}
             aria-pressed={field === f}
-            className={`flex-1 min-h-[68px] rounded-2xl flex flex-col items-center justify-center active:scale-[0.98] ${field === f ? `border-[3px] ${ring} bg-white` : 'border-2 border-slate-200 bg-slate-200'}`}>
+            className={`flex-1 min-h-[60px] rounded-2xl flex flex-col items-center justify-center active:scale-[0.98] ${field === f ? `border-[3px] ${ring} bg-white` : 'border-2 border-slate-200 bg-slate-200'}`}>
             <span className={`text-[13px] font-black ${field === f ? tone : 'text-slate-400'}`}>{label}</span>
             <span className={`text-[30px] font-black leading-tight tabular-nums ${field === f ? 'text-slate-900' : 'text-slate-400'}`} dir="ltr">{shown(f, val)}{field === f && <span className="inline-block w-[2px] h-6 bg-slate-400 align-middle mr-0.5 animate-pulse" />}</span>
         </button>
@@ -861,6 +861,17 @@ const DualPicker = ({ title, w, r, l, perHand, autoCloseAllowed, onApply, onClos
         else if (Number.isInteger(d)) { setTouched(true); if (field === 'r') { const nv = normR(v.r + d); setLl(prev => (prev === v.r ? nv : prev)); setLr(nv); } else setLl(normR(v.l + d)); }
     };
     const STEPS = [-1, -0.5, 0.5, 1];
+    // v10.80: five weights of this machine around the current one (its fixed list, or its step) - one tap picks
+    const machine = (() => {
+        if (weightValues && weightValues.length) {
+            const near = weightValues.reduce((b,o,k) => Math.abs(o-lw) < Math.abs(weightValues[b]-lw) ? k : b, 0);
+            const from = Math.max(0, Math.min(near - 2, weightValues.length - 5));
+            return weightValues.slice(from, from + 5);
+        }
+        const st = weightStep > 0 ? weightStep : 1;
+        const low = Math.max(0, lw - 2 * st) === 0 ? (lw % st || st) : lw - 2 * st;
+        return [0,1,2,3,4].map(k => Math.round((low + k * st) * 100) / 100).filter(v => v <= 250);
+    })();
     return ReactDOM.createPortal(
         <div className="fixed inset-0 z-[800] flex items-end" onClick={onClose}>
             <div className="absolute inset-0 bg-slate-900/50" />
@@ -873,17 +884,25 @@ const DualPicker = ({ title, w, r, l, perHand, autoCloseAllowed, onApply, onClos
                     {fieldBtn('r', perHand ? 'חזרות ימין' : 'חזרות', lr, 'border-emerald-600', 'text-emerald-700')}
                     {perHand && fieldBtn('l', 'חזרות שמאל', ll, 'border-fuchsia-600', 'text-fuchsia-700')}
                 </div>
-                <div className="mx-5 mt-3 grid grid-cols-4 gap-1.5" dir="ltr">
+                {field === 'w' && (
+                    <div className="mx-5 mt-2 flex gap-1.5" dir="ltr" aria-label="משקלי המכשיר">
+                        {machine.map(v => (
+                            <button key={v} onClick={() => { setLw(v); setBuf(''); }}
+                                className={`flex-1 min-w-0 min-h-[40px] rounded-xl font-black text-[17px] tabular-nums active:scale-95 ${v === lw && !buf ? 'bg-blue-600 text-white' : 'bg-blue-50 text-blue-700 active:bg-blue-100'}`}>{v}</button>
+                        ))}
+                    </div>
+                )}
+                <div className="mx-5 mt-2 grid grid-cols-4 gap-1.5" dir="ltr">
                     {STEPS.map(d => (
                         <button key={d} onClick={() => nudge(d)} disabled={field !== 'w' && !Number.isInteger(d)}
-                            className={`min-h-[46px] rounded-xl font-black text-[18px] active:scale-95 disabled:opacity-30 ${d > 0 ? 'bg-emerald-50 text-emerald-700 active:bg-emerald-100' : 'bg-rose-50 text-rose-600 active:bg-rose-100'}`}>{d > 0 ? '+' + d : String(d).replace('-', '−')}</button>
+                            className={`min-h-[36px] rounded-xl font-black text-[16px] active:scale-95 disabled:opacity-30 ${d > 0 ? 'bg-emerald-50 text-emerald-700 active:bg-emerald-100' : 'bg-rose-50 text-rose-600 active:bg-rose-100'}`}>{d > 0 ? '+' + d : String(d).replace('-', '−')}</button>
                     ))}
                 </div>
                 <div className="mx-5 mt-1.5 grid grid-cols-3 gap-1.5" dir="ltr">
                     {KEYS.map(k => (
                         <button key={k} onClick={() => press(k)} aria-label={k === '⌫' ? 'מחק' : k}
                             disabled={k === '.5' && field !== 'w'}
-                            className="min-h-[52px] rounded-xl bg-slate-100 text-slate-900 font-black text-[24px] active:scale-95 active:bg-slate-200 disabled:opacity-30">{k}</button>
+                            className="min-h-[42px] rounded-xl bg-slate-100 text-slate-900 font-black text-[21px] active:scale-95 active:bg-slate-200 disabled:opacity-30">{k}</button>
                     ))}
                 </div>
                 {autoCloseAllowed && (
@@ -893,8 +912,8 @@ const DualPicker = ({ title, w, r, l, perHand, autoCloseAllowed, onApply, onClos
                     </label>
                 )}
                 <div className="mx-5 mt-3 mb-4 flex gap-2" dir="rtl">
-                    <button onClick={confirm} className="flex-[2] min-h-[56px] bg-slate-900 text-white rounded-2xl font-black text-lg active:scale-95 shadow-lg">אישור ✓</button>
-                    <button onClick={onClose} className="flex-1 min-h-[56px] bg-slate-100 text-slate-600 rounded-2xl font-black text-base active:scale-95">ביטול</button>
+                    <button onClick={confirm} className="flex-[2] min-h-[46px] bg-slate-900 text-white rounded-2xl font-black text-lg active:scale-95 shadow-lg">אישור ✓</button>
+                    <button onClick={onClose} className="flex-1 min-h-[46px] bg-slate-100 text-slate-600 rounded-2xl font-black text-base active:scale-95">ביטול</button>
                 </div>
                 <div className="h-2" />
             </div>
@@ -1465,7 +1484,7 @@ function ExerciseEntryRow({ ex, logs, sessionStartTime, onSave, onFinish, isLast
                                 if (phC && !logged) { if (side === 'R') { const on = !pend[num]; setPend(p => ({...p, [num]: on})); if (on) startHandRest(num); else setHandRest(null); } else handleSetSave(num, state); return; }
                                 handleSetSave(num, state); }}
                                 aria-disabled={!canActFinal}
-                                className={`flex-1 min-w-0 h-[26px] self-center rounded-lg flex flex-row items-center justify-center font-black text-white active:scale-95 transition-all
+                                className={`flex-1 min-w-0 h-[40px] self-center rounded-lg flex flex-row items-center justify-center font-black text-white active:scale-95 transition-all
                                     ${changed ? 'bg-amber-400 !text-amber-900'
                                     : isSkipC ? 'bg-orange-500'
                                     : isWarm ? 'bg-transparent !text-amber-600'
@@ -1489,7 +1508,7 @@ function ExerciseEntryRow({ ex, logs, sessionStartTime, onSave, onFinish, isLast
                                                 if (timerState?.num===num) { clearInterval(timerIntervalRef.current); setTimerState(null); }
                                                 else if (!timerState) setTimerState({num, remaining:bellyTimerSecs, total:bellyTimerSecs});
                                             }}
-                                            className={`w-full h-[26px] rounded-lg text-[19px] flex-row gap-1 font-black flex items-center justify-center active:scale-95 transition-all
+                                            className={`w-full h-[40px] rounded-lg text-[20px] flex-row gap-1 font-black flex items-center justify-center active:scale-95 transition-all
                                                 ${timerState?.num===num ? 'bg-teal-100 text-teal-700 ring-2 ring-teal-400' : (isSel && selField==='r' && selNum===num) ? 'bg-blue-100 text-blue-700 ring-2 ring-blue-500' : 'bg-slate-100 text-slate-800'}`}>
                                             <span className="leading-none">{timerState?.num===num ? timerState.remaining : (isDone ? (state.r||bellyTimerSecs) : bellyTimerSecs)}</span>
                                             <span className="text-[9px] leading-none font-black opacity-60">{timerState?.num===num ? '▐▐' : 'שנ׳ ▶'}</span>
@@ -1522,7 +1541,7 @@ function ExerciseEntryRow({ ex, logs, sessionStartTime, onSave, onFinish, isLast
                 const pPend = pi ? !!pend[pi.num] : false;
                 return (
                     <>
-                    {pi && <DualPicker initialField={pickerField} title={pi.isWarm ? 'חימום' : `סט ${pi.num}${pSide ? (pSide === 'R' ? ' — ימין' : ' — שמאל') : ''}`} w={pi.state.w} r={pSide === 'L' ? (pi.state.l != null ? pi.state.l : pi.state.r) : pi.state.r} perHand={false} stepWeight={stepW} repsStep={repsStep}
+                    {pi && <DualPicker weightValues={weightValues} weightStep={weightStep} initialField={pickerField} title={pi.isWarm ? 'חימום' : `סט ${pi.num}${pSide ? (pSide === 'R' ? ' — ימין' : ' — שמאל') : ''}`} w={pi.state.w} r={pSide === 'L' ? (pi.state.l != null ? pi.state.l : pi.state.r) : pi.state.r} perHand={false} stepWeight={stepW} repsStep={repsStep}
                         autoCloseAllowed={!pi.isWarm && !pi.isDone && pi.num === autoNum && !isTimerEx && (!pSide || (pSide === 'R' ? !pPend : pPend))}
                         onClose={()=>setPickerNum(null)}
                         onApply={(w, r, l, opt) => {
