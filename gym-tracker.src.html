@@ -37,7 +37,7 @@
 <div id="root"></div>
 <script id="app-source" type="text/plain">
 const { useState, useEffect, useMemo, useCallback, memo } = React;
-const APP_VERSION = '10.81';
+const APP_VERSION = '10.82';
 // כל התאריכים בפורמט d.m.yy — בלי אפס מוביל ביום/חודש ושנה בשתי ספרות (27.4.26)
 (function(){
     const dOrig = Date.prototype.toLocaleDateString, sOrig = Date.prototype.toLocaleString;
@@ -861,16 +861,16 @@ const DualPicker = ({ title, w, r, l, perHand, autoCloseAllowed, onApply, onClos
         else if (Number.isInteger(d)) { setTouched(true); if (field === 'r') { const nv = normR(v.r + d); setLl(prev => (prev === v.r ? nv : prev)); setLr(nv); } else setLl(normR(v.l + d)); }
     };
     const STEPS = [-1, -0.5, 0.5, 1];
-    // v10.80: five weights of this machine around the current one (its fixed list, or its step) - one tap picks
+    // v10.82: six weights of this machine around the current one (its fixed list, or its step) - one tap picks
     const machine = (() => {
         if (weightValues && weightValues.length) {
             const near = weightValues.reduce((b,o,k) => Math.abs(o-lw) < Math.abs(weightValues[b]-lw) ? k : b, 0);
-            const from = Math.max(0, Math.min(near - 2, weightValues.length - 5));
-            return weightValues.slice(from, from + 5);
+            const from = Math.max(0, Math.min(near - 2, weightValues.length - 6));
+            return weightValues.slice(from, from + 6);
         }
         const st = weightStep > 0 ? weightStep : 1;
         const low = Math.max(0, lw - 2 * st) === 0 ? (lw % st || st) : lw - 2 * st;
-        return [0,1,2,3,4].map(k => Math.round((low + k * st) * 100) / 100).filter(v => v <= 250);
+        return [0,1,2,3,4,5].map(k => Math.round((low + k * st) * 100) / 100).filter(v => v <= 250);
     })();
     return ReactDOM.createPortal(
         <div className="fixed inset-0 z-[800] flex items-end" onClick={onClose}>
@@ -3686,13 +3686,13 @@ const ManageView = ({ logs, notes, images, videos, settings, sessionStartTime, s
                                                     )}
                                                 </div>
                                             </button>
-                                            <div className="flex items-center gap-1">
+                                            <div className="grid grid-cols-4 gap-1">
                                                 <select
                                                     value={String((settings.weightSteps?.[ex.id] !== undefined && ALLOWED_WEIGHT_STEPS.has(settings.weightSteps[ex.id])) ? effectiveStepOv(ex.id, settings.weightSteps[ex.id]) : (CUSTOM_WEIGHT_VALUES[ex.id] ? '4-5' : isBarExercise(ex.id) ? 'seq-bar' : (DEFAULT_WEIGHT_STEPS[ex.id] !== undefined ? DEFAULT_WEIGHT_STEPS[ex.id] : 1)))}
                                                     onChange={e => { const v = parseStepVal(e.target.value); onUpdateSettings('weightSteps', {...(settings.weightSteps||{}), [ex.id]: v}); }}
                                                     onClick={e => e.stopPropagation()}
                                                     title="מרווח משקל"
-                                                    className="flex-1 min-w-0 bg-blue-50 border border-blue-200 text-blue-600 rounded-xl px-1 py-1.5 text-[10px] font-black outline-none text-center">
+                                                    className={`min-w-0 bg-blue-50 border border-blue-200 text-blue-600 rounded-xl px-1 py-1.5 text-[10px] font-black outline-none text-center ${isOff ? 'grayscale opacity-50' : ''}`}>
                                                     <option value="0.25">0.25</option>
                                                     <option value="0.5">0.5</option>
                                                     <option value="1">1</option>
@@ -3709,34 +3709,34 @@ const ManageView = ({ logs, notes, images, videos, settings, sessionStartTime, s
                                                 </select>
                                                 <button
                                                     onClick={() => { const cur = settings.warmupEmbed || {}; onUpdateSettings('warmupEmbed', {...cur, [ex.id]: !cur[ex.id]}); }}
-                                                    className={`flex-1 min-w-0 truncate px-1 py-1.5 rounded-xl text-[10px] font-black active:scale-95 transition-all text-center
+                                                    className={`min-w-0 truncate px-1 py-1.5 rounded-xl text-[10px] font-black active:scale-95 transition-all text-center ${isOff ? 'grayscale opacity-50' : ''}
                                                         ${settings.warmupEmbed?.[ex.id] ? 'bg-amber-500 text-white' : 'bg-amber-50 text-amber-400 border border-amber-200'}`}>
-                                                    {settings.warmupEmbed?.[ex.id] ? '🔥 פתוח' : '🔥 סגור'}
+                                                    {settings.warmupEmbed?.[ex.id] ? '🔥 פעיל' : '🔥 סגור'}
                                                 </button>
-                                                {!TIMER_EXERCISES.has(ex.id) && <PerHandBtn ex={ex} />}
+                                                {!TIMER_EXERCISES.has(ex.id) && <div className={`grid min-w-0 ${isOff ? 'grayscale opacity-50' : ''}`}><PerHandBtn ex={ex} /></div>}
                                                 <button
                                                     onClick={() => isHidden ? onToggleExercise(ex.id) : requestConfirm('להסתיר את התרגיל?', () => onToggleExercise(ex.id))}
                                                     className={`flex-1 min-w-0 truncate px-1 py-1.5 rounded-xl text-[10px] font-black active:scale-95 transition-all text-center
-                                                        ${isHidden ? 'bg-indigo-500 text-white' : 'bg-slate-100 text-slate-500'}`}>
+                                                        ${isHidden ? 'bg-white border border-slate-200 text-violet-600' : 'bg-slate-100 text-slate-500'}`}>
                                                     {isHidden ? 'הפעל' : 'הסתר'}
                                                 </button>
                                                 {isHidden && onToggleOneTime ? (
                                                     <button
                                                         onClick={() => { onToggleOneTime(ex.id); showToast(oneTimeEx.has(ex.id) ? 'הוסר מהאימון של היום' : 'נוסף לאימון של היום בלבד'); }}
-                                                        className={`flex-1 min-w-0 truncate px-1 py-1.5 rounded-xl text-[10px] font-black active:scale-95 transition-all text-center
+                                                        className={`min-w-0 truncate px-1 py-1.5 rounded-xl text-[10px] font-black active:scale-95 transition-all text-center ${isOff ? 'grayscale opacity-50' : ''}
                                                             ${oneTimeEx.has(ex.id) ? 'bg-emerald-500 text-white' : 'bg-emerald-50 text-emerald-600 border border-emerald-200'}`}>
                                                         {oneTimeEx.has(ex.id) ? '✓ היום' : '+ היום'}
                                                     </button>
-                                                ) : <span className="flex-1 min-w-0" />}
+                                                ) : null}
                                                 <button
                                                     onClick={() => { setEditingCategoryId(ex.id); setCategoryDraft(g.category); setCategoryDraftOther(''); }}
                                                     title="חלק בגוף"
-                                                    className="shrink-0 px-2 py-1.5 rounded-xl text-[11px] font-black active:scale-95 transition-all flex-1 min-w-0 truncate text-center bg-violet-50 text-violet-500 border border-violet-200">
+                                                    className={`px-2 py-1.5 rounded-xl text-[11px] font-black active:scale-95 transition-all min-w-0 leading-tight text-center bg-violet-50 text-violet-500 border border-violet-200 ${isOff ? 'grayscale opacity-50' : ''}`}>
                                                     {g.category || 'חלק גוף'}
                                                 </button>
                                                 <button
                                                     onClick={() => requestConfirm('למחוק תרגיל זה לצמיתות?', () => onDeleteCustomExercise && onDeleteCustomExercise(g))}
-                                                    className="flex-1 min-w-0 truncate px-1 py-1.5 rounded-xl text-[10px] font-black active:scale-95 transition-all text-center bg-rose-50 text-rose-500 border border-rose-200">
+                                                    className={`min-w-0 truncate px-1 py-1.5 rounded-xl text-[10px] font-black active:scale-95 transition-all text-center bg-rose-50 text-rose-500 border border-rose-200 ${isOff ? 'grayscale opacity-50' : ''}`}>
                                                     מחק
                                                 </button>
                                             </div>
