@@ -37,7 +37,7 @@
 <div id="root"></div>
 <script id="app-source" type="text/plain">
 const { useState, useEffect, useMemo, useCallback, memo } = React;
-const APP_VERSION = '10.80';
+const APP_VERSION = '10.81';
 // כל התאריכים בפורמט d.m.yy — בלי אפס מוביל ביום/חודש ושנה בשתי ספרות (27.4.26)
 (function(){
     const dOrig = Date.prototype.toLocaleDateString, sOrig = Date.prototype.toLocaleString;
@@ -3167,7 +3167,7 @@ const WorkoutProgressCalendar = ({ logs, onPickDay=null }) => {
 
 // ─── ManageView ────────────────────────────────────────────
 const ManageView = ({ logs, notes, images, videos, settings, sessionStartTime, sessionEndTime, groupOrder, onBack, onBackToPrev, canBackToPrev=false, onUpdateSettings, requestConfirm, showToast, setLogs, setNotes, setImages, setVideos, setSessionStartTime, setSessionEndTime, setGroupOrder,
-    musicList=[], onMusicUpload, onMusicRemoveOne, onMusicRemoveAll, onMusicMove=null, onMusicToggleOff=null, onMusicPlay=null, musicPlayingId=null, hiddenExercises=new Set(), onToggleExercise, oneTimeEx=new Set(), onToggleOneTime=null, onPurgeImplemented=null, onNavigateToGroup, onAddExercise=null, onDeleteCustomExercise=null, onChangeCategory=null, onNavigateToHistory, sessionDurations={}, setSessionDurations=null, workoutNotes={}, setWorkoutNotes=null, bodyweightLog=[], setBodyweightLog=null, instructors=[], setInstructors=null, setHiddenExercises=null, setSummaryData=null, customNames={}, setCustomNames=null, initialOpenSection=null, onClearOpenSection=null, casualWorkouts=[], setCasualWorkouts=null, activeCasual=null, setActiveCasual=null, devNotes={}, setDevNotes=null, onSaveDevNote=null, devNotesDone={}, setDevNotesDone=null, devNotesHistory=[], setDevNotesHistory=null,
+    musicList=[], onMusicUpload, onMusicRemoveOne, onMusicRemoveAll, onMusicMove=null, onMusicMoveTop=null, onMusicToggleOff=null, onMusicPlay=null, musicPlayingId=null, hiddenExercises=new Set(), onToggleExercise, oneTimeEx=new Set(), onToggleOneTime=null, onPurgeImplemented=null, onNavigateToGroup, onAddExercise=null, onDeleteCustomExercise=null, onChangeCategory=null, onNavigateToHistory, sessionDurations={}, setSessionDurations=null, workoutNotes={}, setWorkoutNotes=null, bodyweightLog=[], setBodyweightLog=null, instructors=[], setInstructors=null, setHiddenExercises=null, setSummaryData=null, customNames={}, setCustomNames=null, initialOpenSection=null, onClearOpenSection=null, casualWorkouts=[], setCasualWorkouts=null, activeCasual=null, setActiveCasual=null, devNotes={}, setDevNotes=null, onSaveDevNote=null, devNotesDone={}, setDevNotesDone=null, devNotesHistory=[], setDevNotesHistory=null,
     filingDirName=null, filingPermGranted=true, ensureFilingPermission=null, filingSupported=false, connectFilingDir=null, disconnectFilingDir=null, saveTextFile=null }) => {
     const DEFAULT_REPORT_PREAMBLE = `אתה מאמן כושר בוגר עם תעודת וינגייט, דיאטן ומומחה בתזונה, בעל הכשרה כרופא ספורט, מומחה באימון אנשים מבוגרים מעל גיל 50, בעל ניסיון של 15 שנים.\nאתה המאמן כושר של איתן והתפקיד שלך זה לגרום לו להשיג 3 מטרות:\n1. חיטוב של הגוף לרמה של שרירים וחיטוב יפים\n2. הורדה במשקל (בעיקר באמצעות תזונה ולא סיבולת לב ריאה באימונים)\n3. שמירה על העצמות, שמירה מפציעות, התייחסות לכך שמדובר באדם בגיל 50\n\nנא לנתח את הדוח ולספק:\n\n1. סיכום כללי — מגמות עיקריות, התקדמות, ונקודות חוזק.\n   אם יש נקודה שדורשת שיפור — תן המלצה מפורטת ומעשית (מה בדיוק לעשות, כמה, ואיך).\n\n2. ניתוח עומסים — האם יש עלייה עקבית במשקלים? היכן יש סטגנציה?\n   בכל מקום שמזוהה בעיה — תן המלצה קונקרטית לשיפור.\n\n3. זמני מנוחה — האם זמני המנוחה בין הסטים מתאימים לסוג התרגיל ולמטרות?\n   אם לא — המלץ על זמן מנוחה ספציפי לכל תרגיל.\n\n4. איזון שרירי — האם יש קבוצות שריר שמקבלות פחות תשומת לב?\n   אם כן — המלץ על תרגילים ספציפיים להוספה.\n\n5. תדירות ונפח — האם תדירות האימונים ומספר הסטים מתאימים?\n\n6. המלצות — שינויים מוצעים בתוכנית, משקלים, או מבנה האימון.\n   המלצות מפורטות בלבד — מה לעשות, איפה, וכמה.\n\n7. הערות בטיחות — סימנים לעומס יתר או סיכון לפציעה.\n\nעקרונות מנחים:\n• כבד תוכנית שנמשכת לפרק זמן ללא שינוי מהותי — התמדה עדיפה על שלמות.\n• אל תמליץ על שינוי רק כי ניתן לשפר. המלץ רק כשיש צורך אמיתי.\n• שים לב להערות שנרשמו לגבי תרגילים ואימונים — הן מכילות מידע חשוב.`;
     const [reportPreamble, setReportPreamble] = useState(()=>LS.get('gym-report-preamble', DEFAULT_REPORT_PREAMBLE));
@@ -3576,31 +3576,38 @@ const ManageView = ({ logs, notes, images, videos, settings, sessionStartTime, s
                                 {musicList.map((t,ti) => {
                                     const isPlaying = musicPlayingId === t.id;
                                     return (
-                                        <div key={t.id} className={`flex items-center gap-2 px-3 py-2 rounded-2xl border ${isPlaying ? 'bg-purple-50 border-purple-200' : 'bg-slate-50 border-slate-100'}`}>
-                                            {onMusicPlay && (
-                                                <button onClick={()=>onMusicPlay(t)}
-                                                    className={`shrink-0 w-7 h-7 rounded-full flex items-center justify-center active:scale-90 transition-all
-                                                        ${isPlaying ? 'bg-purple-500 text-white' : 'bg-slate-200 text-slate-500 active:bg-purple-100'}`}>
-                                                    <Icon name={isPlaying ? 'Pause' : 'Play'} size={13} />
-                                                </button>
-                                            )}
-                                            <span className={`flex-1 min-w-0 text-[12px] font-bold truncate ${t.off ? 'text-slate-400 line-through' : 'text-slate-700'}`}>{t.name}</span>
-                                            {onMusicToggleOff && (
-                                                <button onClick={()=>onMusicToggleOff(t.id)}
-                                                    className={`shrink-0 px-2 py-1.5 rounded-xl text-[10px] font-black active:scale-95 ${t.off ? 'bg-indigo-500 text-white' : 'bg-white border border-slate-200 text-slate-500'}`}>
-                                                    {t.off ? 'הפעל' : 'הסתר'}
-                                                </button>
-                                            )}
-                                            {onMusicMove && (
-                                                <div className="flex flex-col shrink-0">
-                                                    <button onClick={()=>onMusicMove(t.id,-1)} disabled={ti===0}
-                                                        className="text-slate-300 active:text-purple-500 disabled:opacity-20 leading-none"><Icon name="ChevronUp" size={13}/></button>
-                                                    <button onClick={()=>onMusicMove(t.id,1)} disabled={ti===musicList.length-1}
-                                                        className="text-slate-300 active:text-purple-500 disabled:opacity-20 leading-none"><Icon name="ChevronDown" size={13}/></button>
-                                                </div>
-                                            )}
-                                            <button onClick={()=>requestConfirm('למחוק שיר זה?',()=>onMusicRemoveOne(t.id))}
-                                                className="text-slate-300 active:text-red-500 shrink-0"><Icon name="Trash2" size={14}/></button>
+                                        <div key={t.id} className={`px-3 py-2 rounded-2xl border space-y-2 ${isPlaying ? 'bg-purple-50 border-purple-200' : 'bg-slate-50 border-slate-100'}`}>
+                                            <div className="flex items-center gap-2">
+                                                {onMusicPlay && (
+                                                    <button onClick={()=>onMusicPlay(t)} aria-label="נגן"
+                                                        className={`shrink-0 w-9 h-9 rounded-full flex items-center justify-center active:scale-90 transition-all
+                                                            ${isPlaying ? 'bg-purple-500 text-white' : 'bg-slate-200 text-slate-600 active:bg-purple-100'}`}>
+                                                        <Icon name={isPlaying ? 'Pause' : 'Play'} size={16} />
+                                                    </button>
+                                                )}
+                                                <span className="shrink-0 text-[11px] font-black text-slate-400">{ti+1}</span>
+                                                <span className={`flex-1 min-w-0 text-[13px] font-bold truncate ${t.off ? 'text-slate-400 line-through' : 'text-slate-700'}`}>{t.name}</span>
+                                            </div>
+                                            <div className="flex items-stretch gap-1.5">
+                                                {onMusicMoveTop && (
+                                                    <button onClick={()=>onMusicMoveTop(t.id)} disabled={ti===0}
+                                                        className="flex-1 h-11 rounded-xl bg-purple-100 text-purple-700 text-[12px] font-black active:scale-95 disabled:opacity-30">⤒ לראש</button>
+                                                )}
+                                                {onMusicMove && (<>
+                                                    <button onClick={()=>onMusicMove(t.id,-1)} disabled={ti===0} aria-label="העלה"
+                                                        className="flex-1 h-11 rounded-xl bg-white border border-slate-200 text-slate-700 flex items-center justify-center active:scale-95 active:bg-purple-100 disabled:opacity-30"><Icon name="ChevronUp" size={26}/></button>
+                                                    <button onClick={()=>onMusicMove(t.id,1)} disabled={ti===musicList.length-1} aria-label="הורד"
+                                                        className="flex-1 h-11 rounded-xl bg-white border border-slate-200 text-slate-700 flex items-center justify-center active:scale-95 active:bg-purple-100 disabled:opacity-30"><Icon name="ChevronDown" size={26}/></button>
+                                                </>)}
+                                                {onMusicToggleOff && (
+                                                    <button onClick={()=>onMusicToggleOff(t.id)}
+                                                        className={`flex-1 h-11 rounded-xl text-[12px] font-black active:scale-95 ${t.off ? 'bg-indigo-500 text-white' : 'bg-white border border-slate-200 text-slate-500'}`}>
+                                                        {t.off ? 'הפעל' : 'הסתר'}
+                                                    </button>
+                                                )}
+                                                <button onClick={()=>requestConfirm('למחוק שיר זה?',()=>onMusicRemoveOne(t.id))} aria-label="מחק"
+                                                    className="shrink-0 w-10 h-11 rounded-xl flex items-center justify-center text-slate-400 active:text-red-500 active:bg-rose-50"><Icon name="Trash2" size={18}/></button>
+                                            </div>
                                         </div>
                                     );
                                 })}
@@ -4878,6 +4885,17 @@ function App() {
             if (n < 0) a.pause(); else { setMusicIndex(n); a.src = next[n].url; a.play().catch(()=>{}); }
         }
     };
+    // v10.81: one tap sends a song to the top; the playing-song marker follows its song
+    const handleMusicMoveTop = useCallback((id) => {
+        const list = musicListRef.current;
+        const idx = list.findIndex(t=>t.id===id);
+        if (idx <= 0) return;
+        const next = [list[idx], ...list.slice(0, idx), ...list.slice(idx + 1)];
+        musicListRef.current = next;
+        setMusicList(next);
+        saveMusicMeta(next);
+        setMusicIndex(i => i === idx ? 0 : i < idx ? i + 1 : i);
+    }, []);
     const requestConfirm = useCallback((text,onConfirm,onCancel)=>setConfirmAction({text,onConfirm,onCancel}),[]);
     const showToast      = useCallback((msg,isError=false)=>{ setToast({msg,isError}); setTimeout(()=>setToast(null),2500); },[]);
     // חיווי על כל שמירה ל-FILING (גם שקטה): הצלחה — "נשמר גם ב-FILING"; כישלון — שגיאה (לא יותר מפעם ב-20 שניות). קובץ ההערות האוטומטי אינו מחווה.
@@ -6316,7 +6334,7 @@ function App() {
     if (view==='detail'&&activeGroup) { const _gi=visibleGroups.findIndex(g=>g.id===activeGroup.id); const _next=visibleGroups[_gi+1]||null; const _prev=_gi>0?visibleGroups[_gi-1]:null; return <div className="max-w-md mx-auto h-screen flex flex-col overflow-hidden shadow-2xl" dir="rtl">{appTitleBar}{overlays}<DetailView onSkipWorkout={handleSkipWorkout} skipWorkoutLeft={visibleGroups.filter(g => !isGroupDone(g)).length} group={activeGroup} logs={logs} restTimers={restTimers} restTimerTotals={restTimerTotals} restFinal={restFinal} sessionStartTime={workoutStartTime} notes={notes} onSaveNote={handleSaveNote} images={images} onSaveImage={handleSaveImage} onRemoveImage={handleRemoveImage} videos={videos} onSaveVideo={handleSaveVideo} onDeleteVideo={handleDeleteVideo} uploadedVideos={uploadedVideos} onUploadVideo={handleUploadVideo} onDeleteUploadedVideo={handleDeleteUploadedVideo} onBack={()=>{setView('list');setActiveGroup(null);}} onFinish={handleExerciseComplete} onSave={handleSaveSet} scrollToExId={scrollToExId} onScrollDone={()=>setScrollToExId(null)} onDeleteLog={handleDeleteLog} requestConfirm={requestConfirm} groupIdx={_gi} totalGroups={visibleGroups.length} nextGroup={_next} prevGroup={_prev} onNavigateTo={(g)=>{ if (!returnGroup && activeGroup && activeGroup.id!==g.id) setReturnGroup(activeGroup); clearFinishedTimers(g); setActiveGroup(g);setScrollToExId(g.exercises[0].id);}} returnGroup={returnGroup} onReturn={()=>{ const r=returnGroup; setReturnGroup(null); if(r){ setActiveGroup(r); setScrollToExId(r.exercises[0].id); } }} musicList={musicList} musicPlaying={musicPlaying} onMusicToggle={()=>setMusicPanelOpen(o=>!o)} weightStepsOverrides={settings.weightSteps||{}} onOpenSummary={handleOpenSummaryManual} allGroupsDone={allGroupsDone} workoutSec={workoutSec} isWorkoutActive={isWorkoutActive} onToggleWorkout={()=>setIsWorkoutActive(v=>!v)} customNames={customNames} setCustomNames={setCustomNames} customHowTo={customHowTo} setCustomHowTo={setCustomHowTo} customTips={customTips} setCustomTips={setCustomTips} warmupEmbed={settings.warmupEmbed||{}} onUpdateSettings={handleUpdateSettings} devNotes={devNotes} devNotesDone={devNotesDone} onSaveDevNote={handleSaveDevNote} allGroups={visibleGroups} skippedGroups={skippedGroups} onMoveGroup={handleReorderClick} imageZoom={imageZoom} onZoomImage={handleZoomImage} onHideGroup={(g)=>requestConfirm('להסתיר את התרגיל? הוא יוסר לצמיתות מרשימת התרגילים (אפשר להחזיר בניהול ← תרגילים)', ()=>{ g.exercises.forEach(ex=>handleToggleExercise(ex.id)); setActiveGroup(null); setView('list'); })} /></div>; }
     if (view==='exercises') return <div className="max-w-md mx-auto h-screen flex flex-col overflow-hidden shadow-2xl" dir="rtl">{appTitleBar}{overlays}<ExercisesListView logs={logs} images={images} onBack={()=>setView('list')} onNavigateToGroup={(g)=>{setActiveGroup(g);navigateTo('detail');setScrollToExId(g.exercises[0].id);}} devNotes={devNotes} devNotesDone={devNotesDone} onSaveDevNote={handleSaveDevNote} /></div>;
     if (view==='history') return <div className="max-w-md mx-auto h-screen flex flex-col overflow-hidden shadow-2xl" dir="rtl">{appTitleBar}{overlays}<HistoryView logs={logs} sessionDurations={sessionDurations} bodyweightLog={bodyweightLog} workoutNotes={workoutNotes} onBack={()=>setView('list')} onDeleteDate={handleDeleteDate} onDeleteOne={handleDeleteLog} requestConfirm={requestConfirm} devNotes={devNotes} devNotesDone={devNotesDone} onSaveDevNote={handleSaveDevNote} onShowDaySummary={handleShowDaySummary} skipReasons={skipReasons} /></div>;
-    if (view==='manage')  return <div className="max-w-md mx-auto h-screen flex flex-col overflow-hidden shadow-2xl" dir="rtl">{appTitleBar}{overlays}<ManageView  logs={logs} notes={notes} images={images} videos={videos} settings={settings} sessionStartTime={sessionStartTime} sessionEndTime={sessionEndTime} groupOrder={groupOrder} onUpdateSettings={handleUpdateSettings} onBack={()=>setView('list')} onBackToPrev={backToPrev} canBackToPrev={prevView !== 'manage' && prevView !== view} requestConfirm={requestConfirm} showToast={showToast} setLogs={setLogs} setNotes={setNotes} setImages={setImages} setVideos={setVideos} setSessionStartTime={setSessionStartTime} setSessionEndTime={setSessionEndTime} setGroupOrder={setGroupOrder} musicList={musicList} onMusicUpload={handleMusicUpload} onMusicRemoveOne={handleMusicRemoveOne} onMusicRemoveAll={handleMusicRemoveAll} onMusicMove={handleMusicMove} onMusicToggleOff={handleMusicToggleOff} onMusicPlay={(t)=>{ const a=audioRef.current; if(!a)return; if(musicPlaying&&musicList[musicIndex]?.id===t.id){a.pause();}else{ const idx=musicList.findIndex(m=>m.id===t.id); if(idx>=0){setMusicIndex(idx); a.src=t.url; a.load(); a.play().catch(()=>{}); } } }} musicPlayingId={musicPlaying?musicList[musicIndex]?.id:null} hiddenExercises={hiddenExercises} onToggleExercise={handleToggleExercise} oneTimeEx={oneTimeEx} onToggleOneTime={handleToggleOneTime} onPurgeImplemented={purgeImplementedNotes} onNavigateToGroup={(g)=>{setActiveGroup(g);navigateTo('detail');setScrollToExId(g.exercises[0].id);}} onAddExercise={handleAddCustomExercise} onDeleteCustomExercise={handleDeleteCustomExercise} onChangeCategory={handleChangeCategory} onNavigateToHistory={()=>navigateTo('history')} sessionDurations={sessionDurations} setSessionDurations={setSessionDurations} workoutNotes={workoutNotes} setWorkoutNotes={setWorkoutNotes} bodyweightLog={bodyweightLog} setBodyweightLog={setBodyweightLog} instructors={instructors} setInstructors={setInstructors} setHiddenExercises={setHiddenExercises} setSummaryData={setSummaryData} customNames={customNames} setCustomNames={setCustomNames} initialOpenSection={manageOpenSection} onClearOpenSection={()=>setManageOpenSection(null)} casualWorkouts={casualWorkouts} setCasualWorkouts={setCasualWorkouts} activeCasual={activeCasual} setActiveCasual={setActiveCasual} devNotes={devNotes} setDevNotes={setDevNotes} onSaveDevNote={handleSaveDevNote} devNotesDone={devNotesDone} setDevNotesDone={setDevNotesDone} devNotesHistory={devNotesHistory} setDevNotesHistory={setDevNotesHistory}
+    if (view==='manage')  return <div className="max-w-md mx-auto h-screen flex flex-col overflow-hidden shadow-2xl" dir="rtl">{appTitleBar}{overlays}<ManageView  logs={logs} notes={notes} images={images} videos={videos} settings={settings} sessionStartTime={sessionStartTime} sessionEndTime={sessionEndTime} groupOrder={groupOrder} onUpdateSettings={handleUpdateSettings} onBack={()=>setView('list')} onBackToPrev={backToPrev} canBackToPrev={prevView !== 'manage' && prevView !== view} requestConfirm={requestConfirm} showToast={showToast} setLogs={setLogs} setNotes={setNotes} setImages={setImages} setVideos={setVideos} setSessionStartTime={setSessionStartTime} setSessionEndTime={setSessionEndTime} setGroupOrder={setGroupOrder} musicList={musicList} onMusicUpload={handleMusicUpload} onMusicRemoveOne={handleMusicRemoveOne} onMusicRemoveAll={handleMusicRemoveAll} onMusicMove={handleMusicMove} onMusicToggleOff={handleMusicToggleOff} onMusicMoveTop={handleMusicMoveTop} onMusicPlay={(t)=>{ const a=audioRef.current; if(!a)return; if(musicPlaying&&musicList[musicIndex]?.id===t.id){a.pause();}else{ const idx=musicList.findIndex(m=>m.id===t.id); if(idx>=0){setMusicIndex(idx); a.src=t.url; a.load(); a.play().catch(()=>{}); } } }} musicPlayingId={musicPlaying?musicList[musicIndex]?.id:null} hiddenExercises={hiddenExercises} onToggleExercise={handleToggleExercise} oneTimeEx={oneTimeEx} onToggleOneTime={handleToggleOneTime} onPurgeImplemented={purgeImplementedNotes} onNavigateToGroup={(g)=>{setActiveGroup(g);navigateTo('detail');setScrollToExId(g.exercises[0].id);}} onAddExercise={handleAddCustomExercise} onDeleteCustomExercise={handleDeleteCustomExercise} onChangeCategory={handleChangeCategory} onNavigateToHistory={()=>navigateTo('history')} sessionDurations={sessionDurations} setSessionDurations={setSessionDurations} workoutNotes={workoutNotes} setWorkoutNotes={setWorkoutNotes} bodyweightLog={bodyweightLog} setBodyweightLog={setBodyweightLog} instructors={instructors} setInstructors={setInstructors} setHiddenExercises={setHiddenExercises} setSummaryData={setSummaryData} customNames={customNames} setCustomNames={setCustomNames} initialOpenSection={manageOpenSection} onClearOpenSection={()=>setManageOpenSection(null)} casualWorkouts={casualWorkouts} setCasualWorkouts={setCasualWorkouts} activeCasual={activeCasual} setActiveCasual={setActiveCasual} devNotes={devNotes} setDevNotes={setDevNotes} onSaveDevNote={handleSaveDevNote} devNotesDone={devNotesDone} setDevNotesDone={setDevNotesDone} devNotesHistory={devNotesHistory} setDevNotesHistory={setDevNotesHistory}
         filingDirName={filingDirName} filingPermGranted={filingPermGranted} ensureFilingPermission={ensureFilingPermission} filingSupported={filingSupported} connectFilingDir={connectFilingDir} disconnectFilingDir={disconnectFilingDir} saveTextFile={saveTextFile} /></div>;
 
     // List view
