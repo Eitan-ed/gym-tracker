@@ -37,7 +37,7 @@
 <div id="root"></div>
 <script id="app-source" type="text/plain">
 const { useState, useEffect, useMemo, useCallback, memo } = React;
-const APP_VERSION = '10.82';
+const APP_VERSION = '10.83';
 // כל התאריכים בפורמט d.m.yy — בלי אפס מוביל ביום/חודש ושנה בשתי ספרות (27.4.26)
 (function(){
     const dOrig = Date.prototype.toLocaleDateString, sOrig = Date.prototype.toLocaleString;
@@ -2463,6 +2463,7 @@ const DetailView = memo(function DetailView({ onSkipWorkout=null, skipWorkoutLef
                 const targetId = previewGroupId != null ? previewGroupId : group.id;
                 const targetGroup = allGroups.find(g=>g.id===targetId);
                 const ITEM = 62;
+                const DONE_ITEM = 42; // v10.83: finished exercises are shown smaller
                 const goTo = (g) => { if(!g) return; onNavigateTo?.(g); setPreviewGroupId(null); if(previewTimeoutRef.current) clearTimeout(previewTimeoutRef.current); };
                 // אחרי שהגלילה נרגעת — מוצא מי במרכז הסרט ומנווט אליו (כמו סרט תמונות שנעצר על הפריים הקרוב)
                 const handleFilmScroll = () => {
@@ -2497,11 +2498,11 @@ const DetailView = memo(function DetailView({ onSkipWorkout=null, skipWorkoutLef
                         break;
                     }
                 });
-                // התרגיל הבא לפי סדר האימון (הראשון שטרם הסתיים אחרי התרגיל הנוכחי) מופיע גם בשורת "בעבודה" למטה
+                // התרגיל הבא מופיע גם בשורת "בעבודה" למטה
                 const curIdxF = allGroups.findIndex(g => g.id === group.id);
-                // התרגיל הבא לפי סדר האימון = הראשון שטרם הסתיים (בתחילת אימון זה התרגיל הראשון עצמו, לא השני)
-                const nextOrdG = allGroups.find(g => !isGroupDoneHere(g) && !isSkipG(g));
-                const belowIds = new Set([...inProgIds, ...(isSkipG(group) ? [] : [group.id]), ...(nextOrdG ? [nextOrdG.id] : [])]);
+                // v10.83: the next exercise is the first pending one that is not active yet; it sits at the far end of the row
+                const upNextG = allGroups.find(g => !isGroupDoneHere(g) && !isSkipG(g) && g.id !== group.id && !inProgIds.has(g.id));
+                const belowIds = new Set([...inProgIds, ...(isSkipG(group) ? [] : [group.id]), ...(upNextG ? [upNextG.id] : [])]);
                 const rtOfBelow = g => { const own = Math.max(0, ...g.exercises.map(e => restTimers[e.id]||0)); const f = fwdTimers[g.id]; return Math.max(own, f ? f.rt : 0); };
                 // מסגרת הטיימר הכתומה בשורת "בעבודה" — רק על המד המתקדם ביותר (זה שנשאר לו הכי מעט זמן); השניות מוצגות בכולם
                 let ringBestId = null, ringBestRt = Infinity;
@@ -2573,11 +2574,11 @@ const DetailView = memo(function DetailView({ onSkipWorkout=null, skipWorkoutLef
                             })}
                         </div>
                         {(()=>{
-                            const inProg = allGroups.filter(g => belowIds.has(g.id));
+                            const inProg = allGroups.filter(g => belowIds.has(g.id)).sort((x,y) => (x===upNextG) - (y===upNextG));
                             if (!inProg.length) return null;
                             return (
                                 <div className="-mt-1">
-                                    <div className="text-[9px] font-black text-slate-400 px-1 leading-none mb-0.5">בעבודה</div>
+                                    <div className="flex justify-between text-[9px] font-black text-slate-400 px-1 leading-none mb-0.5"><span>בעבודה</span>{upNextG && <span className="text-blue-600">הבא</span>}</div>
                                     <div className="flex flex-wrap gap-2" dir="rtl">
                                         {inProg.map(g => {
                                             const img = imgOf(g);
@@ -2592,7 +2593,7 @@ const DetailView = memo(function DetailView({ onSkipWorkout=null, skipWorkoutLef
                                             const fInfo = getNextSetInfo(g.exercises[0].id, logs, sessionStartTime, warmupEmbed, weightStepsOverrides);
                                             const shadow = isCur ? '0 0 0 3px #3b82f6' : undefined;
                                             return (
-                                                <div key={g.id} className="shrink-0 flex flex-col items-center" style={{ width:ITEM }}>
+                                                <div key={g.id} data-next={g===upNextG ? 1 : undefined} className="shrink-0 flex flex-col items-center" style={{ width:ITEM, marginInlineStart: g===upNextG ? 'auto' : undefined }}>
                                                     <FilmTimerRing rt={g.id === ringBestId ? gRt : 0} tot={gTot} cur={isCur}>
                                                     <button onClick={()=>goTo(g)} className="relative rounded-2xl overflow-hidden bg-slate-100 active:scale-95"
                                                         style={{ width:ITEM, height:ITEM, boxShadow: shadow }}>
@@ -2625,9 +2626,9 @@ const DetailView = memo(function DetailView({ onSkipWorkout=null, skipWorkoutLef
                                         {closed.map(g => {
                                             const img = imgOf(g);
                                             return (
-                                                <div key={g.id} className="shrink-0" style={{ width:ITEM }}>
-                                                    <button onClick={()=>goTo(g)} className="relative rounded-2xl overflow-hidden bg-slate-100 active:scale-95"
-                                                        style={{ width:ITEM, height:ITEM, filter:'grayscale(100%)', opacity:0.55 }}>
+                                                <div key={g.id} className="shrink-0" style={{ width:DONE_ITEM }}>
+                                                    <button onClick={()=>goTo(g)} className="relative rounded-xl overflow-hidden bg-slate-100 active:scale-95"
+                                                        style={{ width:DONE_ITEM, height:DONE_ITEM, filter:'grayscale(100%)', opacity:0.55 }}>
                                                         {img ? <img src={img} alt="" className="w-full h-full object-cover" draggable={false} />
                                                              : <div className="w-full h-full flex items-center justify-center text-2xl bg-gradient-to-br from-slate-200 to-slate-300 text-slate-400">{g.icon||'🏋️'}</div>}
                                                         {isSkipG(g) && <svg className="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 24 24"><path d="M6 6L18 18M18 6L6 18" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" fill="none"/><path d="M6 6L18 18M18 6L6 18" stroke="#ef4444" strokeWidth="1.4" strokeLinecap="round" fill="none"/></svg>}
@@ -2815,6 +2816,8 @@ const nextActiveSong = (list, from, dir=1) => {
     return -1;
 };
 const BACKUP_SKIP_KEYS = new Set(['gym-last-backup', 'gym-music-list']);
+// v10.83: song files are not inside the JSON; only their names, so a restore knows songs exist
+const songNames = () => LS.get('gym-music-list', []).map(m => m.name);
 const collectAllGymData = () => {
     const all = {};
     try {
@@ -2833,7 +2836,7 @@ const backupContentsSummary = () => {
     const a = collectAllGymData();
     const n = v => Array.isArray(v) ? v.length : (v && typeof v === 'object' ? Object.keys(v).length : 0);
     const days = new Set((a['gym-logs'] || []).map(l => String(l.timestamp || '').slice(0, 10))).size;
-    return `${days} ימי אימון · ${n(a['gym-images'])} תמונות · ${n(a['gym-custom-exercises'])} תרגילים שנוספו · ${n(a['gym-casual-workouts'])} אימונים מיוחדים · ${n(a['gym-uploaded-video-ids'])} סרטונים`;
+    return `${days} ימי אימון · ${n(a['gym-images'])} תמונות · ${n(a['gym-custom-exercises'])} תרגילים שנוספו · ${n(a['gym-casual-workouts'])} אימונים מיוחדים · ${n(a['gym-uploaded-video-ids'])} סרטונים · ${songNames().length} שירים`;
 };
 let _backupDirHandle = null;
 // האם הכתיבה האחרונה לתיקיית FILING הצליחה — להודעת "נשמר גם ב-FILING / רק במכשיר"
@@ -2978,7 +2981,8 @@ const backupAgeDays = () => {
 try { navigator.storage && navigator.storage.persist && navigator.storage.persist().then(g => { try { localStorage.setItem('gym-persist-granted', g ? '1' : '0'); } catch {} }); } catch {}
 // גיבוי המדיה רץ ברקע (עשרות MB) — לא מעכב את ההורדה ואת ההודעה, ולא רץ פעמיים במקביל
 let _mediaJob = null;
-const backupMediaInBackground = dir => { if (!_mediaJob) _mediaJob = backupMediaToDir(dir).finally(() => { _mediaJob = null; }); };
+let _lastMediaJob = null; // v10.83: lets the manual backup report whether songs/videos were copied
+const backupMediaInBackground = dir => { if (!_mediaJob) _mediaJob = backupMediaToDir(dir).finally(() => { _mediaJob = null; }); _lastMediaJob = _mediaJob; };
 // יעד הגיבוי: תיקיית FILING המחוברת; ספריית גיבוי נפרדת משמשת רק כשאין FILING
 const getBackupTarget = async () => (await IDB.get('filingDirHandle')) || _backupDirHandle;
 const writeBackupToDir = async (json, fname) => {
@@ -2996,7 +3000,7 @@ const backupFileName = () => `gym-backup-${new Date().toLocaleDateString('he-IL'
 // פעולה יזומה: קודם מורידים עותק למכשיר (מיד, בלי חלון בחירה), ואז כותבים גם ל-FILING אם מחוברת.
 // silent (גיבוי אוטומטי): כתיבה לתיקייה בלבד — הורדה בלי לחיצה גורמת לדפדפן לחסום את כל ההורדות מהאתר.
 const triggerBackupDownload = async (data, silent) => {
-    const payload = { ...data, _all: collectAllGymData() };
+    const payload = { ...data, _all: collectAllGymData(), _songs: songNames() };
     const json = JSON.stringify(payload, null, 2);
     const fname = backupFileName();
     let downloaded = false;
@@ -3012,7 +3016,7 @@ const triggerBackupDownload = async (data, silent) => {
 // בניגוד ל-triggerBackupDownload (שתמיד מוריד עותק מקומי בכוונה), הפונקציה הזו לא נוגעת בהורדה כלל.
 const silentBackupToFiling = async (data) => {
     try {
-        const payload = { ...data, _all: collectAllGymData() };
+        const payload = { ...data, _all: collectAllGymData(), _songs: songNames() };
         const ok = await writeBackupToDir(JSON.stringify(payload, null, 2), backupFileName());
         if (ok) markBackupOk();
         _lastFilingOk = !!ok;
@@ -3253,7 +3257,11 @@ const ManageView = ({ logs, notes, images, videos, settings, sessionStartTime, s
             lastSummary:      LS.get('gym-last-summary',       null),
             customHowTo:      LS.get('gym-custom-howto',       {})
         }, false);
-        if (ok) { showToast(backupStatusMsg('הגיבוי') + ' — ' + backupContentsSummary(), !_lastFilingOk); setBackupDir(getBackupDirName()); }
+        if (ok) {
+            const noSongs = !_lastFilingOk && songNames().length > 0;
+            showToast(backupStatusMsg('הגיבוי') + ' — ' + backupContentsSummary() + (noSongs ? ' · השירים עצמם לא גובו' : ''), !_lastFilingOk); setBackupDir(getBackupDirName());
+            if (_lastFilingOk && songNames().length && _lastMediaJob) _lastMediaJob.then(n => showToast(n < 0 ? 'גיבוי השירים והסרטונים נכשל ⚠' : 'קובצי השירים והסרטונים נשמרו ב-gym-media-backup ✓', n < 0));
+        }
     };
 
     const doRestoreFile = (file) => {
@@ -3267,7 +3275,7 @@ const ManageView = ({ logs, notes, images, videos, settings, sessionStartTime, s
                             if (k.startsWith('gym-') && !BACKUP_SKIP_KEYS.has(k)) LS.set(k, v);
                         });
                         // שחזור אוטומטי של סרטונים ומוזיקה מתיקיית הגיבוי המחוברת (gym-media-backup), בלי צעד ידני נוסף
-                        let mediaN = 0, needMedia = (data._all['gym-uploaded-video-ids'] || []).length > 0 || (data._all['gym-music-list'] || []).length > 0;
+                        let mediaN = 0, needMedia = (data._all['gym-uploaded-video-ids'] || []).length > 0 || (data._songs || []).length > 0;
                         try {
                             const target = await getBackupTarget();
                             if (target) {
