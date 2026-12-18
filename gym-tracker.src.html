@@ -37,7 +37,7 @@
 <div id="root"></div>
 <script id="app-source" type="text/plain">
 const { useState, useEffect, useMemo, useCallback, memo } = React;
-const APP_VERSION = '10.83';
+const APP_VERSION = '10.84';
 // כל התאריכים בפורמט d.m.yy — בלי אפס מוביל ביום/חודש ושנה בשתי ספרות (27.4.26)
 (function(){
     const dOrig = Date.prototype.toLocaleDateString, sOrig = Date.prototype.toLocaleString;
@@ -808,7 +808,7 @@ const Drum = ({ options, value, onPick, onTapSelected=null, fmt=(o=>o), tone='te
     );
 };
 // v10.76: number keypad instead of wheels - tap a field (weight / reps), type the value, confirm. Cancel and confirm side by side at the bottom
-const DualPicker = ({ title, w, r, l, perHand, autoCloseAllowed, onApply, onClose, stepWeight=null, repsStep=1, initialField='w', weightValues=null, weightStep=1 }) => {
+const DualPicker = ({ title, w, r, l, perHand, autoCloseAllowed, onApply, onClose, stepWeight=null, repsStep=1, initialField='w', weightValues=null, weightStep=1, prevW=null }) => {
     const [lw, setLw] = useState(w), [lr, setLr] = useState(r), [ll, setLl] = useState(l != null ? l : r);
     const [touched, setTouched] = useState(false);
     const [auto, setAuto] = useState(() => LS.get('gym-auto-close-set', true));
@@ -884,6 +884,14 @@ const DualPicker = ({ title, w, r, l, perHand, autoCloseAllowed, onApply, onClos
                     {fieldBtn('r', perHand ? 'חזרות ימין' : 'חזרות', lr, 'border-emerald-600', 'text-emerald-700')}
                     {perHand && fieldBtn('l', 'חזרות שמאל', ll, 'border-fuchsia-600', 'text-fuchsia-700')}
                 </div>
+                {field === 'w' && prevW != null && prevW > 0 && (
+                    <div className="mx-5 mt-2" dir="rtl">
+                        <button onClick={() => { setLw(prevW); setBuf(''); }}
+                            className={`w-full min-h-[38px] rounded-xl font-black text-[15px] active:scale-95 border-2 ${prevW === lw && !buf ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-indigo-50 text-indigo-700 border-indigo-200 active:bg-indigo-100'}`}>
+                            משקל בסט הקודם: <span className="tabular-nums" dir="ltr">{prevW}</span>
+                        </button>
+                    </div>
+                )}
                 {field === 'w' && (
                     <div className="mx-5 mt-2 flex gap-1.5" dir="ltr" aria-label="משקלי המכשיר">
                         {machine.map(v => (
@@ -1129,8 +1137,8 @@ function ExerciseEntryRow({ ex, logs, sessionStartTime, onSave, onFinish, isLast
         const lastS2 = exLogs.find(l=>l.setNum===2 && (l.weight>0 || l.reps>0));
         if (!lastS1 && !lastS2) return;
         if (lastS1) setS1(p=>({...p, w:lastS1.weight, r:lastS1.reps, l:lastS1.repsL}));
-        if (lastS2) setS2(p=>({...p, w:lastS2.weight, r:lastS2.reps, l:lastS2.repsL}));
-        else if (lastS1) setS2(p=>({...p, w:lastS1.weight, r:lastS1.reps}));
+        if (lastS2) setS2(p=>p.wC ? {...p, r:lastS2.reps, l:lastS2.repsL} : ({...p, w:lastS2.weight, r:lastS2.reps, l:lastS2.repsL}));
+        else if (lastS1) setS2(p=>p.wC ? {...p, r:lastS1.reps} : ({...p, w:lastS1.weight, r:lastS1.reps}));
         const bestW = Math.max(lastS1?.weight||0, lastS2?.weight||0);
         if (bestW > 0) {
             const warmW = calcWarmupDefault(bestW, weightValues, weightStep);
@@ -1252,7 +1260,7 @@ function ExerciseEntryRow({ ex, logs, sessionStartTime, onSave, onFinish, isLast
             try {
                 await onSave(ex.id, num, state.w, state.r, isSuperset, undefined, perHand ? (state.l != null ? state.l : state.r) : undefined, !isDoneSet && num === lastSetNum);
                 if (!isDoneSet) {
-                    if (num===1 && !done.s2) setS2(p=>({...p, w: state.w}));
+                    if (num===1 && !done.s2) setS2(p=>p.wC ? p : ({...p, w: state.w})); // לא דורסים משקל שנבחר ידנית בסט 2
                     // הסט האחרון המוצג בפועל (הרגיל או האחרון מבין הנוספים) — רק בסיומו עוברים אוטומטית לתרגיל הבא
                     if (num === lastSetNum && isLast) setTimeout(()=>onFinish(true), 800);
                 }
@@ -1541,7 +1549,7 @@ function ExerciseEntryRow({ ex, logs, sessionStartTime, onSave, onFinish, isLast
                 const pPend = pi ? !!pend[pi.num] : false;
                 return (
                     <>
-                    {pi && <DualPicker weightValues={weightValues} weightStep={weightStep} initialField={pickerField} title={pi.isWarm ? 'חימום' : `סט ${pi.num}${pSide ? (pSide === 'R' ? ' — ימין' : ' — שמאל') : ''}`} w={pi.state.w} r={pSide === 'L' ? (pi.state.l != null ? pi.state.l : pi.state.r) : pi.state.r} perHand={false} stepWeight={stepW} repsStep={repsStep}
+                    {pi && <DualPicker prevW={(() => { if (!pi || pi.isWarm || pi.num < 2) return null; const pv = infos.find(x => !x.isWarm && x.num === pi.num - 1); return pv && pv.state.w > 0 ? pv.state.w : null; })()} weightValues={weightValues} weightStep={weightStep} initialField={pickerField} title={pi.isWarm ? 'חימום' : `סט ${pi.num}${pSide ? (pSide === 'R' ? ' — ימין' : ' — שמאל') : ''}`} w={pi.state.w} r={pSide === 'L' ? (pi.state.l != null ? pi.state.l : pi.state.r) : pi.state.r} perHand={false} stepWeight={stepW} repsStep={repsStep}
                         autoCloseAllowed={!pi.isWarm && !pi.isDone && pi.num === autoNum && !isTimerEx && (!pSide || (pSide === 'R' ? !pPend : pPend))}
                         onClose={()=>setPickerNum(null)}
                         onApply={(w, r, l, opt) => {
@@ -1565,7 +1573,7 @@ function ExerciseEntryRow({ ex, logs, sessionStartTime, onSave, onFinish, isLast
                                 const addBtn = (
                                     <button key="add" onClick={handleAddExtraSet}
                                         className="rounded-xl border border-dashed border-slate-300 text-slate-400 text-[12px] font-black active:scale-[0.98] active:bg-slate-50 flex items-center justify-center"
-                                        style={{height:36}}>+ סט</button>
+                                        style={{height:24}}>+ סט</button>
                                 );
                                 if (perHand && !isTimerEx) {
                                     const nodes = []; let row = 1;
@@ -2463,7 +2471,7 @@ const DetailView = memo(function DetailView({ onSkipWorkout=null, skipWorkoutLef
                 const targetId = previewGroupId != null ? previewGroupId : group.id;
                 const targetGroup = allGroups.find(g=>g.id===targetId);
                 const ITEM = 62;
-                const DONE_ITEM = 42; // v10.83: finished exercises are shown smaller
+                const DONE_ITEM = 50; // v10.84: finished exercises a bit bigger than v10.83 (42)
                 const goTo = (g) => { if(!g) return; onNavigateTo?.(g); setPreviewGroupId(null); if(previewTimeoutRef.current) clearTimeout(previewTimeoutRef.current); };
                 // אחרי שהגלילה נרגעת — מוצא מי במרכז הסרט ומנווט אליו (כמו סרט תמונות שנעצר על הפריים הקרוב)
                 const handleFilmScroll = () => {
@@ -5125,13 +5133,16 @@ function App() {
             if (Object.keys(cur).length === 0) return;
             const next = {};
             let doCountdown = false, doWarning = false, completedExId = null, warnId = null, cdId = null;
+            // v10.84: תרגיל שכבר הסתיים (סט 1 וסט 2 בוצעו) לא מוכרז באזהרת 20 השניות, והאזהרה עוברת לטיימר הבא שעדיין לא הסתיים
+            const exFinishedNow = id => { const sst0 = sstRef.current; const sl = logsRef.current.filter(l => String(l.exId) === String(id) && new Date(l.timestamp).getTime() > sst0); return sl.some(l => l.setNum === 1) && sl.some(l => l.setNum === 2); };
+            let warnLead = null; Object.entries(cur).forEach(([k,v]) => { if (v >= 1 && !exFinishedNow(k) && (warnLead === null || v < cur[warnLead])) warnLead = k; });
             // הקראה והתראות קוליות — רק של הטיימר המתקדם ביותר (שנשאר לו הכי מעט זמן)
             let leadKey = null; Object.entries(cur).forEach(([k,v]) => { if (v >= 1 && (leadKey === null || v < cur[leadKey])) leadKey = k; });
             Object.entries(cur).forEach(([k,v])=>{
                 if (v > 1) {
                     next[k] = v - 1;
                     if (v <= 3) { doCountdown = true; if (cdId === null || v - 1 < next[cdId]) cdId = k; }
-                    if (v === 21 && k === leadKey) { doWarning = true; warnId = k; }
+                    if (v === 21 && k === warnLead) { doWarning = true; warnId = k; }
                 } else if (v === 1) {
                     completedExId = k;
                 }
@@ -5157,7 +5168,7 @@ function App() {
             if (doWarning) {
                 playWarningBeep();
                 if (window.speechSynthesis) {
-                    const u = new SpeechSynthesisUtterance((spokenPartById(warnId) + ' עשרים').trim());
+                    const u = new SpeechSynthesisUtterance((spokenPartById(warnId) + ' עוד עשרים').trim());
                     u.lang = 'he-IL'; u.rate = 1.2; u.volume = 1.0;
                     window.speechSynthesis.speak(u);
                 }
@@ -5177,8 +5188,12 @@ function App() {
                         // התרגיל שהטיימר שלו הסתיים עדיין לא גמור -> מכריזים על הסט הבא שלו.
                         // אם הוא כבר גמור (האפ כבר עבר הלאה) -> מכריזים על התרגיל הבא שמחכה למתאמן, לא על הגמור.
                         let tgtG = curGroupT;
-                        if (isGroupDoneT(curGroupT)) {
-                            const skipT = skippedRef.current;
+                        const skipT = skippedRef.current;
+                        // v10.84: אם המתאמן כבר נמצא בתרגיל אחר שלא הסתיים ואין לו טיימר רץ — מכריזים עליו (מה שרואים על המסך), לא על התרגיל הקודם או על "הבא בתור"
+                        const actT = activeGroupRef.current;
+                        const actUsable = !!(actT && actT.id !== curGroupT.id && !skipT.includes(actT.id) && !isGroupDoneT(actT) && !actT.exercises.some(e => (restTimersRef.current[e.id] || 0) > 1) && curVisT.some(g => g.id === actT.id));
+                        if (actUsable) tgtG = actT;
+                        else if (isGroupDoneT(curGroupT)) {
                             tgtG = pickNextGroup(curVisT.filter(g => !skipT.includes(g.id) && !isGroupDoneT(g)), curLogsT, curSstT);
                         }
                         if (tgtG) {
