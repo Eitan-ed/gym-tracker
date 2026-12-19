@@ -37,7 +37,7 @@
 <div id="root"></div>
 <script id="app-source" type="text/plain">
 const { useState, useEffect, useMemo, useCallback, memo } = React;
-const APP_VERSION = '10.85';
+const APP_VERSION = '10.86';
 // כל התאריכים בפורמט d.m.yy — בלי אפס מוביל ביום/חודש ושנה בשתי ספרות (27.4.26)
 (function(){
     const dOrig = Date.prototype.toLocaleDateString, sOrig = Date.prototype.toLocaleString;
@@ -3413,7 +3413,7 @@ const ManageView = ({ logs, notes, images, videos, settings, sessionStartTime, s
                             <div className="flex items-center gap-2 text-sm font-black text-slate-700"><Icon name="Clock" size={16} className="text-blue-400" /> שעות פתיחה</div>
                             <div className="space-y-1 text-[13px] font-bold text-slate-600 mr-6">
                                 <div className="flex justify-between"><span>א׳ – ה׳</span><span className="font-black text-slate-800" dir="ltr">06:00 – 23:00</span></div>
-                                <div className="flex justify-between"><span>ו׳</span><span className="font-black text-slate-800" dir="ltr">06:00 – 16:00</span></div>
+                                <div className="flex justify-between"><span>ו׳</span><span className="font-black text-slate-800" dir="ltr">06:00 – 18:00</span></div>
                                 <div className="flex justify-between"><span>ש׳</span><span className="font-black text-slate-800" dir="ltr">08:00 – 13:00</span></div>
                             </div>
                         </div>
