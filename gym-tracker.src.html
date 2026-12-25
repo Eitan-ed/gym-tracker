@@ -37,7 +37,7 @@
 <div id="root"></div>
 <script id="app-source" type="text/plain">
 const { useState, useEffect, useMemo, useCallback, memo } = React;
-const APP_VERSION = '10.86';
+const APP_VERSION = '10.87';
 // כל התאריכים בפורמט d.m.yy — בלי אפס מוביל ביום/חודש ושנה בשתי ספרות (27.4.26)
 (function(){
     const dOrig = Date.prototype.toLocaleDateString, sOrig = Date.prototype.toLocaleString;
@@ -421,6 +421,8 @@ const spokenName = ex => ((LS.get("gym-custom-names", {}) || {})[ex.id]) || ex.t
     let active = 0, safety = null;
     const release = () => setTimeout(() => { if (active > 0 || ss.speaking) return; window.__musicDuck && window.__musicDuck(false); }, 350);
     ss.speak = function (u) {
+        // the Hebrew voice mispronounces this word; the spelling below is read correctly
+        u.text = String(u.text).replace(/כתפיים/g, 'כתפאים');
         active++;
         window.__musicDuck && window.__musicDuck(true);
         let done = false;
@@ -4558,6 +4560,17 @@ function App() {
     const [sessionEndTime,   setSessionEndTime]   = useState(()=>LS.get('gym-session-end', null));
     const [editingDates,     setEditingDates]     = useState(null);
     const [showHdrDates, setShowHdrDates] = useState(false); // התאריכים ברצועה העליונה מוצגים רק בלחיצה
+    // one-day exercise swaps: { day, map: { originalGroupId: replacementGroupId } }
+    const [swaps, setSwaps] = useState(()=>LS.get('gym-swaps', null));
+    useEffect(()=>{ LS.set('gym-swaps', swaps); },[swaps]);
+    const swapMap = (swaps && swaps.day === new Date().toDateString()) ? swaps.map : {};
+    const setSwap = (slotId, newId) => setSwaps(prev => {
+        const day = new Date().toDateString();
+        const map = { ...((prev && prev.day === day) ? prev.map : {}) };
+        if (newId === null) delete map[slotId]; else map[slotId] = newId;
+        return { day, map };
+    });
+    const [swapPick, setSwapPick] = useState(null); // group id whose swap list is open
     const [rowMenu, setRowMenu] = useState(null); // id של קבוצה שתפריט ה-⋯ שלה פתוח במסך הבית
     // תחילת אימונים במכון — שדה נפרד מתחילת התוכנית. ללא ערך שמור מוצג תאריך תחילת התוכנית (כמו עד היום)
     const [gymStartTime,     setGymStartTime]     = useState(()=>LS.get('gym-gym-start', null));
@@ -5494,6 +5507,7 @@ function App() {
     const startNewWorkout = ()=>{
         const wst = Date.now();
         resetSessionState();
+        setSwaps(null);
         setIsWorkoutActive(false); setShowSummary(false);
         setWorkoutDecisionMade(false);
         setWorkoutStartTime(wst); setView('list'); setActiveGroup(null);
@@ -5628,7 +5642,7 @@ function App() {
         showToast('החלק בגוף עודכן');
     }, [showToast]);
 
-    const visibleGroups = useMemo(()=>
+    const baseVisibleGroups = useMemo(()=>
         sortedGroups.map(g => {
             const casualIds = activeCasualObj ? new Set(activeCasualObj.exIds.map(String)) : null;
             const visExs = casualIds
@@ -5639,13 +5653,33 @@ function App() {
         }).filter(Boolean)
     ,[sortedGroups, hiddenExercises, oneTimeEx, activeCasualObj]);
 
+    const swapKey = activeCasualObj ? '' : JSON.stringify(swapMap);
+    const visibleGroups = useMemo(()=>{
+        if (!swapKey || swapKey === '{}') return baseVisibleGroups;
+        const map = JSON.parse(swapKey);
+        const baseIds = new Set(baseVisibleGroups.map(g=>String(g.id)));
+        return baseVisibleGroups.map(g => {
+            const repl = sortedGroups.find(x => String(x.id) === String(map[g.id]));
+            return (repl && !baseIds.has(String(repl.id))) ? { ...repl, swappedFrom: g.id } : g;
+        });
+    },[baseVisibleGroups, sortedGroups, swapKey]);
+
+    // other exercises for the same body part that are not in today's list
+    const swapCandidates = group => {
+        const parts = c => String(c || '').split('/');
+        const want = parts(group.category);
+        const taken = new Set(visibleGroups.map(g=>String(g.id)));
+        return sortedGroups.filter(g => !taken.has(String(g.id)) && g.id !== group.swappedFrom
+            && swapMap[g.id] === undefined && parts(g.category).some(p => want.includes(p)));
+    };
+
     // מזיזה תרגיל לפי ה-id שלו (לא לפי אינדקס!) — כי idx במסך הבית הוא מיקום בתוך visibleGroups
     // (שלא כולל תרגילים מוסתרים), בעוד ש-groupOrder כולל גם אותם. מדלגים על מוסתרים
     // כדי להחליף תמיד עם השכן הגלוי הבא בפועל.
     const handleMoveGroup = (groupId, dir) => {
         setGroupOrder(prev=>{
-            const visibleIds = new Set(visibleGroups.map(g=>g.id));
-            const curIdx = prev.indexOf(groupId);
+            const visibleIds = new Set(visibleGroups.map(g=>g.swappedFrom || g.id));
+            const curIdx = prev.indexOf((visibleGroups.find(g=>g.id===groupId) || {}).swappedFrom || groupId);
             if (curIdx < 0) return prev;
             let targetIdx = curIdx + dir;
             while (targetIdx >= 0 && targetIdx < prev.length && !visibleIds.has(prev[targetIdx])) {
@@ -5807,14 +5841,14 @@ function App() {
             const snap = computeSummarySnapshot(curLogs, curWst, workoutSec, curSkip);
             openSummary(snap);
         }
-    },[sortedGroups,workoutSec,workoutStartTime]);
+    },[sortedGroups,visibleGroups,workoutSec,workoutStartTime]);
 
     const allGroupsDone = useMemo(()=> visibleGroups.length>0 && visibleGroups.every(isGroupDone), [visibleGroups, isGroupDone]);
     const handleOpenSummaryManual = useCallback(()=>{
         const snap = computeSummarySnapshot(logsRef.current, sstRef.current, workoutSec, skippedRef.current);
         openSummary(snap);
         setView('list'); setActiveGroup(null);
-    },[workoutSec, workoutNotes, sortedGroups]);
+    },[workoutSec, workoutNotes, sortedGroups, visibleGroups]);
 
     // בודקת ומזכירה את מצב חיבור תיקיית FILING בכל "אימון חדש" — כדי שגילוי שהחיבור/ההרשאה
     // אינם תקינים יקרה מיד (ולא רק כשמנסים לשמור בסוף ומגלים שהגיבוי לא באמת נכתב).
@@ -6383,7 +6417,7 @@ function App() {
         </div>
     );
 
-    if (view==='detail'&&activeGroup) { const _gi=visibleGroups.findIndex(g=>g.id===activeGroup.id); const _next=visibleGroups[_gi+1]||null; const _prev=_gi>0?visibleGroups[_gi-1]:null; return <div className="max-w-md mx-auto h-screen flex flex-col overflow-hidden shadow-2xl" dir="rtl">{appTitleBar}{overlays}<DetailView onSkipWorkout={handleSkipWorkout} skipWorkoutLeft={visibleGroups.filter(g => !isGroupDone(g)).length} group={activeGroup} logs={logs} restTimers={restTimers} restTimerTotals={restTimerTotals} restFinal={restFinal} sessionStartTime={workoutStartTime} notes={notes} onSaveNote={handleSaveNote} images={images} onSaveImage={handleSaveImage} onRemoveImage={handleRemoveImage} videos={videos} onSaveVideo={handleSaveVideo} onDeleteVideo={handleDeleteVideo} uploadedVideos={uploadedVideos} onUploadVideo={handleUploadVideo} onDeleteUploadedVideo={handleDeleteUploadedVideo} onBack={()=>{setView('list');setActiveGroup(null);}} onFinish={handleExerciseComplete} onSave={handleSaveSet} scrollToExId={scrollToExId} onScrollDone={()=>setScrollToExId(null)} onDeleteLog={handleDeleteLog} requestConfirm={requestConfirm} groupIdx={_gi} totalGroups={visibleGroups.length} nextGroup={_next} prevGroup={_prev} onNavigateTo={(g)=>{ if (!returnGroup && activeGroup && activeGroup.id!==g.id) setReturnGroup(activeGroup); clearFinishedTimers(g); setActiveGroup(g);setScrollToExId(g.exercises[0].id);}} returnGroup={returnGroup} onReturn={()=>{ const r=returnGroup; setReturnGroup(null); if(r){ setActiveGroup(r); setScrollToExId(r.exercises[0].id); } }} musicList={musicList} musicPlaying={musicPlaying} onMusicToggle={()=>setMusicPanelOpen(o=>!o)} weightStepsOverrides={settings.weightSteps||{}} onOpenSummary={handleOpenSummaryManual} allGroupsDone={allGroupsDone} workoutSec={workoutSec} isWorkoutActive={isWorkoutActive} onToggleWorkout={()=>setIsWorkoutActive(v=>!v)} customNames={customNames} setCustomNames={setCustomNames} customHowTo={customHowTo} setCustomHowTo={setCustomHowTo} customTips={customTips} setCustomTips={setCustomTips} warmupEmbed={settings.warmupEmbed||{}} onUpdateSettings={handleUpdateSettings} devNotes={devNotes} devNotesDone={devNotesDone} onSaveDevNote={handleSaveDevNote} allGroups={visibleGroups} skippedGroups={skippedGroups} onMoveGroup={handleReorderClick} imageZoom={imageZoom} onZoomImage={handleZoomImage} onHideGroup={(g)=>requestConfirm('להסתיר את התרגיל? הוא יוסר לצמיתות מרשימת התרגילים (אפשר להחזיר בניהול ← תרגילים)', ()=>{ g.exercises.forEach(ex=>handleToggleExercise(ex.id)); setActiveGroup(null); setView('list'); })} /></div>; }
+    if (view==='detail'&&activeGroup) { const _gi=visibleGroups.findIndex(g=>g.id===activeGroup.id); const _next=visibleGroups[_gi+1]||null; const _prev=_gi>0?visibleGroups[_gi-1]:null; return <div className="max-w-md mx-auto h-screen flex flex-col overflow-hidden shadow-2xl" dir="rtl">{appTitleBar}{overlays}<DetailView onSkipWorkout={handleSkipWorkout} skipWorkoutLeft={visibleGroups.filter(g => !isGroupDone(g)).length} group={activeGroup} logs={logs} restTimers={restTimers} restTimerTotals={restTimerTotals} restFinal={restFinal} sessionStartTime={workoutStartTime} notes={notes} onSaveNote={handleSaveNote} images={images} onSaveImage={handleSaveImage} onRemoveImage={handleRemoveImage} videos={videos} onSaveVideo={handleSaveVideo} onDeleteVideo={handleDeleteVideo} uploadedVideos={uploadedVideos} onUploadVideo={handleUploadVideo} onDeleteUploadedVideo={handleDeleteUploadedVideo} onBack={()=>{setView('list');setActiveGroup(null);}} onFinish={handleExerciseComplete} onSave={handleSaveSet} scrollToExId={scrollToExId} onScrollDone={()=>setScrollToExId(null)} onDeleteLog={handleDeleteLog} requestConfirm={requestConfirm} groupIdx={_gi} totalGroups={visibleGroups.length} nextGroup={_next} prevGroup={_prev} onNavigateTo={(g)=>{ if (!returnGroup && activeGroup && activeGroup.id!==g.id) setReturnGroup(activeGroup); clearFinishedTimers(g); setActiveGroup(g);setScrollToExId(g.exercises[0].id);}} returnGroup={returnGroup} onReturn={()=>{ const r=returnGroup; setReturnGroup(null); if(r){ setActiveGroup(r); setScrollToExId(r.exercises[0].id); } }} musicList={musicList} musicPlaying={musicPlaying} onMusicToggle={()=>setMusicPanelOpen(o=>!o)} weightStepsOverrides={settings.weightSteps||{}} onOpenSummary={handleOpenSummaryManual} allGroupsDone={allGroupsDone} workoutSec={workoutSec} isWorkoutActive={isWorkoutActive} onToggleWorkout={()=>setIsWorkoutActive(v=>!v)} customNames={customNames} setCustomNames={setCustomNames} customHowTo={customHowTo} setCustomHowTo={setCustomHowTo} customTips={customTips} setCustomTips={setCustomTips} warmupEmbed={settings.warmupEmbed||{}} onUpdateSettings={handleUpdateSettings} devNotes={devNotes} devNotesDone={devNotesDone} onSaveDevNote={handleSaveDevNote} allGroups={visibleGroups} skippedGroups={skippedGroups} onMoveGroup={handleReorderClick} imageZoom={imageZoom} onZoomImage={handleZoomImage} onHideGroup={activeGroup.swappedFrom ? null : (g)=>requestConfirm('להסתיר את התרגיל? הוא יוסר לצמיתות מרשימת התרגילים (אפשר להחזיר בניהול ← תרגילים)', ()=>{ g.exercises.forEach(ex=>handleToggleExercise(ex.id)); setActiveGroup(null); setView('list'); })} /></div>; }
     if (view==='exercises') return <div className="max-w-md mx-auto h-screen flex flex-col overflow-hidden shadow-2xl" dir="rtl">{appTitleBar}{overlays}<ExercisesListView logs={logs} images={images} onBack={()=>setView('list')} onNavigateToGroup={(g)=>{setActiveGroup(g);navigateTo('detail');setScrollToExId(g.exercises[0].id);}} devNotes={devNotes} devNotesDone={devNotesDone} onSaveDevNote={handleSaveDevNote} /></div>;
     if (view==='history') return <div className="max-w-md mx-auto h-screen flex flex-col overflow-hidden shadow-2xl" dir="rtl">{appTitleBar}{overlays}<HistoryView logs={logs} sessionDurations={sessionDurations} bodyweightLog={bodyweightLog} workoutNotes={workoutNotes} onBack={()=>setView('list')} onDeleteDate={handleDeleteDate} onDeleteOne={handleDeleteLog} requestConfirm={requestConfirm} devNotes={devNotes} devNotesDone={devNotesDone} onSaveDevNote={handleSaveDevNote} onShowDaySummary={handleShowDaySummary} skipReasons={skipReasons} /></div>;
     if (view==='manage')  return <div className="max-w-md mx-auto h-screen flex flex-col overflow-hidden shadow-2xl" dir="rtl">{appTitleBar}{overlays}<ManageView  logs={logs} notes={notes} images={images} videos={videos} settings={settings} sessionStartTime={sessionStartTime} sessionEndTime={sessionEndTime} groupOrder={groupOrder} onUpdateSettings={handleUpdateSettings} onBack={()=>setView('list')} onBackToPrev={backToPrev} canBackToPrev={prevView !== 'manage' && prevView !== view} requestConfirm={requestConfirm} showToast={showToast} setLogs={setLogs} setNotes={setNotes} setImages={setImages} setVideos={setVideos} setSessionStartTime={setSessionStartTime} setSessionEndTime={setSessionEndTime} setGroupOrder={setGroupOrder} musicList={musicList} onMusicUpload={handleMusicUpload} onMusicRemoveOne={handleMusicRemoveOne} onMusicRemoveAll={handleMusicRemoveAll} onMusicMove={handleMusicMove} onMusicToggleOff={handleMusicToggleOff} onMusicMoveTop={handleMusicMoveTop} onMusicPlay={(t)=>{ const a=audioRef.current; if(!a)return; if(musicPlaying&&musicList[musicIndex]?.id===t.id){a.pause();}else{ const idx=musicList.findIndex(m=>m.id===t.id); if(idx>=0){setMusicIndex(idx); a.src=t.url; a.load(); a.play().catch(()=>{}); } } }} musicPlayingId={musicPlaying?musicList[musicIndex]?.id:null} hiddenExercises={hiddenExercises} onToggleExercise={handleToggleExercise} oneTimeEx={oneTimeEx} onToggleOneTime={handleToggleOneTime} onPurgeImplemented={purgeImplementedNotes} onNavigateToGroup={(g)=>{setActiveGroup(g);navigateTo('detail');setScrollToExId(g.exercises[0].id);}} onAddExercise={handleAddCustomExercise} onDeleteCustomExercise={handleDeleteCustomExercise} onChangeCategory={handleChangeCategory} onNavigateToHistory={()=>navigateTo('history')} sessionDurations={sessionDurations} setSessionDurations={setSessionDurations} workoutNotes={workoutNotes} setWorkoutNotes={setWorkoutNotes} bodyweightLog={bodyweightLog} setBodyweightLog={setBodyweightLog} instructors={instructors} setInstructors={setInstructors} setHiddenExercises={setHiddenExercises} setSummaryData={setSummaryData} customNames={customNames} setCustomNames={setCustomNames} initialOpenSection={manageOpenSection} onClearOpenSection={()=>setManageOpenSection(null)} casualWorkouts={casualWorkouts} setCasualWorkouts={setCasualWorkouts} activeCasual={activeCasual} setActiveCasual={setActiveCasual} devNotes={devNotes} setDevNotes={setDevNotes} onSaveDevNote={handleSaveDevNote} devNotesDone={devNotesDone} setDevNotesDone={setDevNotesDone} devNotesHistory={devNotesHistory} setDevNotesHistory={setDevNotesHistory}
@@ -6547,8 +6581,27 @@ function App() {
                                                 <button onClick={e=>{e.stopPropagation(); setRowMenu(null); if (isSkipped) handleSkipGroup(group.id); else setSkipGroupDlg(group);}}
                                                     className="flex-1 text-[13px] font-black px-3 py-2 rounded-xl text-slate-700 bg-slate-100 active:scale-95">{isSkipped ? '↩ בטל דילוג' : 'דלג'}</button>
                                             )}
-                                            <button onClick={e=>{e.stopPropagation(); setRowMenu(null); requestConfirm('להסתיר את התרגיל? הוא יוסר לצמיתות מרשימת התרגילים (אפשר להחזיר בניהול ← תרגילים)', ()=>group.exercises.forEach(ex=>handleToggleExercise(ex.id)));}}
-                                                className="flex-1 text-[13px] font-black px-3 py-2 rounded-xl text-slate-500 bg-slate-100 active:scale-95">הסתר</button>
+                                            {!activeCasualObj && !isDone && !group.exercises.some(ex => logs.some(l=>l.exId===ex.id && new Date(l.timestamp).getTime()>workoutStartTime)) && (<>
+                                                <button onClick={e=>{e.stopPropagation(); setSwapPick(p => p===group.id ? null : group.id);}}
+                                                    className="flex-1 text-[13px] font-black px-3 py-2 rounded-xl text-blue-700 bg-blue-50 active:scale-95">החלף</button>
+                                                {group.swappedFrom && (
+                                                    <button onClick={e=>{e.stopPropagation(); setRowMenu(null); setSwapPick(null); setSwap(group.swappedFrom, null);}}
+                                                        className="flex-1 text-[13px] font-black px-3 py-2 rounded-xl text-slate-700 bg-slate-100 active:scale-95">↩ החזר</button>
+                                                )}
+                                            </>)}
+                                            {!group.swappedFrom && <button onClick={e=>{e.stopPropagation(); setRowMenu(null); requestConfirm('להסתיר את התרגיל? הוא יוסר לצמיתות מרשימת התרגילים (אפשר להחזיר בניהול ← תרגילים)', ()=>group.exercises.forEach(ex=>handleToggleExercise(ex.id)));}}
+                                                className="flex-1 text-[13px] font-black px-3 py-2 rounded-xl text-slate-500 bg-slate-100 active:scale-95">הסתר</button>}
+                                        </div>
+                                    )}
+                                    {rowMenu===group.id && swapPick===group.id && (
+                                        <div className="basis-full flex flex-col gap-1 pb-1" onClick={e=>e.stopPropagation()}>
+                                            {swapCandidates(group).map(c => (
+                                                <button key={c.id} onClick={e=>{e.stopPropagation(); setSwap(group.swappedFrom || group.id, c.id); setSwapPick(null); setRowMenu(null); showToast('התרגיל הוחלף לאימון של היום');}}
+                                                    className="w-full text-right text-[13px] font-black px-3 py-2 rounded-xl text-slate-700 bg-blue-50 border border-blue-200 active:scale-95">
+                                                    {c.exercises.length===1 && customNames[c.exercises[0].id] ? customNames[c.exercises[0].id] : c.title}
+                                                </button>
+                                            ))}
+                                            {swapCandidates(group).length===0 && <div className="text-[12px] font-bold text-slate-400 text-center py-1">אין תרגיל פנוי נוסף ל{group.category}</div>}
                                         </div>
                                     )}
                                 </div>
