@@ -37,7 +37,7 @@
 <div id="root"></div>
 <script id="app-source" type="text/plain">
 const { useState, useEffect, useMemo, useCallback, memo } = React;
-const APP_VERSION = '10.87';
+const APP_VERSION = '10.88';
 // כל התאריכים בפורמט d.m.yy — בלי אפס מוביל ביום/חודש ושנה בשתי ספרות (27.4.26)
 (function(){
     const dOrig = Date.prototype.toLocaleDateString, sOrig = Date.prototype.toLocaleString;
@@ -815,7 +815,7 @@ const Drum = ({ options, value, onPick, onTapSelected=null, fmt=(o=>o), tone='te
     );
 };
 // v10.76: number keypad instead of wheels - tap a field (weight / reps), type the value, confirm. Cancel and confirm side by side at the bottom
-const DualPicker = ({ title, w, r, l, perHand, autoCloseAllowed, onApply, onClose, stepWeight=null, repsStep=1, initialField='w', weightValues=null, weightStep=1, prevW=null, prevR=null, warnHeavy=false, noteBtn=null }) => {
+const DualPicker = ({ title, w, r, l, perHand, autoCloseAllowed, onApply, onClose, stepWeight=null, repsStep=1, initialField='w', weightValues=null, weightStep=1, prevW=null, prevR=null, warnHeavy=false, noteBtn=null, rest=null }) => {
     const [lw, setLw] = useState(w), [lr, setLr] = useState(r), [ll, setLl] = useState(l != null ? l : r);
     const [touched, setTouched] = useState(false);
     const [auto, setAuto] = useState(true); // v10.85: always checked on open; unchecking applies to this time only
@@ -945,6 +945,10 @@ const DualPicker = ({ title, w, r, l, perHand, autoCloseAllowed, onApply, onClos
                 </div>
                 <div className="mx-5 mt-3 mb-4 flex gap-2" dir="rtl">
                     <button onClick={confirm} className="flex-[2] min-h-[46px] bg-slate-900 text-white rounded-2xl font-black text-lg active:scale-95 shadow-lg">אישור ✓</button>
+                    {rest && (
+                        <div role="timer" aria-label="טיימר מנוחה" className={`shrink-0 w-[72px] min-h-[46px] rounded-2xl border-[3px] flex items-center justify-center font-black text-2xl tabular-nums ${rest.rt > 0 ? 'bg-orange-50' : 'bg-emerald-50 border-emerald-400 text-emerald-600'}`}
+                            style={rest.rt > 0 ? {borderColor: '#ff5a00', color: '#ff5a00'} : undefined} dir="ltr">{rest.rt > 0 ? rest.rt : '✓'}</div>
+                    )}
                     <button onClick={onClose} className="flex-1 min-h-[46px] bg-slate-100 text-slate-600 rounded-2xl font-black text-base active:scale-95">ביטול</button>
                 </div>
                 <div className="h-2" />
@@ -1327,7 +1331,7 @@ function ExerciseEntryRow({ ex, logs, sessionStartTime, onSave, onFinish, isLast
         const tint = '#ffffff';
         return {
             border:'4px solid transparent', borderRadius:'1.6rem',
-            background:`linear-gradient(${tint},${tint}) padding-box, conic-gradient(from -90deg, #f97316 0deg, #f97316 ${deg}deg, #e2e8f0 ${deg}deg, #e2e8f0 360deg) border-box`
+            background:`linear-gradient(${tint},${tint}) padding-box, conic-gradient(from -90deg, #ff5a00 0deg, #ff5a00 ${deg}deg, #e2e8f0 ${deg}deg, #e2e8f0 360deg) border-box`
         };
     };
 
@@ -1574,7 +1578,11 @@ function ExerciseEntryRow({ ex, logs, sessionStartTime, onSave, onFinish, isLast
                 const pPend = pi ? !!pend[pi.num] : false;
                 return (
                     <>
-                    {pi && <DualPicker noteBtn={noteBtn} warnHeavy={pi.num === 2}
+                    {pi && <DualPicker noteBtn={noteBtn} rest={(() => {
+                        // v10.88: the running rest inside the keypad - hand rest, then this exercise, then the previous one; ✓ once it ended
+                        const list = [handRest && {rt: handRest.rem, tot: handRest.tot}, {rt: restTimer, tot: restTimerTotal}, {rt: prevRestTimer, tot: prevRestTimerTotal}].filter(x => x && x.tot > 0);
+                        return list.find(x => x.rt > 0) || list[0] || null;
+                    })()} warnHeavy={pi.num === 2}
                         prevR={(() => { if (pi.isWarm || pi.num < 2) return null; const pv = infos.find(x => !x.isWarm && x.num === pi.num - 1); if (!pv) return null; return pSide === 'L' && pv.state.l != null ? pv.state.l : pv.state.r; })()}
                         prevW={(() => { if (!pi || pi.isWarm || pi.num < 2) return null; const pv = infos.find(x => !x.isWarm && x.num === pi.num - 1); return pv && pv.state.w > 0 ? pv.state.w : null; })()} weightValues={weightValues} weightStep={weightStep} initialField={pickerField} title={pi.isWarm ? 'חימום' : `סט ${pi.num}${pSide ? (pSide === 'R' ? ' — ימין' : ' — שמאל') : ''}`} w={pi.state.w} r={pSide === 'L' ? (pi.state.l != null ? pi.state.l : pi.state.r) : pi.state.r} perHand={false} stepWeight={stepW} repsStep={repsStep}
                         autoCloseAllowed={!pi.isWarm && !pi.isDone && pi.num === autoNum && !isTimerEx && (!pSide || (pSide === 'R' ? !pPend : pPend))}
@@ -1899,7 +1907,7 @@ const VideoModal = ({ src, onClose }) => {
 const FilmTimerRing = ({ rt=0, tot=0, cur=false, children }) => {
     const on = rt > 0 && tot > 0;
     const pad = cur ? 6 : 3;
-    const col = rt <= 20 ? '#ef4444' : '#f97316';
+    const col = rt <= 20 ? '#ef4444' : '#ff5a00';
     const deg = on ? Math.min(360, (rt / tot) * 360) : 0;
     return (
         <div style={{ padding: on ? pad : 0, margin: on ? -pad : 0, borderRadius: 22,
@@ -2237,10 +2245,10 @@ const DetailView = memo(function DetailView({ onSkipWorkout=null, skipWorkoutLef
                                 if (!(exRt > 0 && exTot > 0)) return <div className="bg-slate-50 border border-slate-100 rounded-2xl" />;
                                 const deg = Math.min(360, (exRt / exTot) * 360);
                                 return (
-                                    <div className="rounded-2xl p-[3px] flex" style={{background:`conic-gradient(from -90deg, #f97316 0deg, #f97316 ${deg}deg, rgba(148,163,184,0.35) ${deg}deg, rgba(148,163,184,0.35) 360deg)`}}>
+                                    <div className="rounded-2xl p-[3px] flex" style={{background:`conic-gradient(from -90deg, #ff5a00 0deg, #ff5a00 ${deg}deg, rgba(148,163,184,0.35) ${deg}deg, rgba(148,163,184,0.35) 360deg)`}}>
                                         <div className="flex-1 rounded-[13px] bg-orange-50 flex flex-col items-center justify-center">
-                                            <span className="text-3xl font-black leading-none text-orange-500" dir="ltr">{exRt}</span>
-                                            <span className="text-[9px] font-black text-orange-400 mt-0.5">מנוחה</span>
+                                            <span className="text-3xl font-black leading-none text-[#ff5a00]" dir="ltr">{exRt}</span>
+                                            <span className="text-[9px] font-black text-[#ff5a00] mt-0.5">מנוחה</span>
                                         </div>
                                     </div>
                                 );
@@ -4294,7 +4302,7 @@ const HamburgerMenu = memo(({ onNavigate, currentView, hasActiveRest=false, rest
         const dim = !t.fin && activeGroupId != null && !isCur;
         const frac = t.fin ? 1 : t.rt / t.tot;
         // שלבי המנוחה לפי שליש הזמן: אדום (התחלה) → כתום → צהוב, וירוק עם ✓ רק כשהטיימר הסתיים
-        const ring = t.fin ? '#22c55e' : frac > 2/3 ? '#ef4444' : frac > 1/3 ? '#f97316' : '#eab308';
+        const ring = t.fin ? '#22c55e' : frac > 2/3 ? '#ef4444' : frac > 1/3 ? '#ff5a00' : '#eab308';
         return (
             <span key={t.id} className={`relative flex items-center justify-center w-11 h-11 rounded-full shadow-lg text-white transition-all ${!t.fin && t.rt <= 3 ? 'animate-pulse' : ''}`}
                   style={{ opacity: 1, transform: isCur ? 'scale(1.4)' : 'scale(1)', margin: isCur ? '0 0.35rem' : undefined }}>
@@ -4374,11 +4382,11 @@ const HamburgerMenu = memo(({ onNavigate, currentView, hasActiveRest=false, rest
                                     {activeTimers.map(t => (
                                         <button key={t.id} onClick={()=>{ setOpen(false); if (t.group) onOpenGroup?.(t.group); }}
                                             className="w-full flex items-center gap-2.5 px-2 py-2 rounded-2xl bg-orange-50 text-right active:scale-[0.98]">
-                                            <span className="relative w-9 h-9 rounded-xl overflow-hidden shrink-0 bg-slate-200" style={{boxShadow:`0 0 0 2px ${t.rt <= 20 ? '#ef4444' : '#f97316'}`}}>
+                                            <span className="relative w-9 h-9 rounded-xl overflow-hidden shrink-0 bg-slate-200" style={{boxShadow:`0 0 0 2px ${t.rt <= 20 ? '#ef4444' : '#ff5a00'}`}}>
                                                 {t.img ? <img src={t.img} alt="" className="w-full h-full object-cover" /> : <span className="w-full h-full flex items-center justify-center">{t.icon}</span>}
                                             </span>
                                             <span className="flex-1 text-[13px] font-black text-slate-700 leading-tight">{t.num !== '' ? `${t.num}. ` : ''}{t.title}</span>
-                                            <span className={`text-[15px] font-black ${t.rt <= 20 ? 'text-red-500' : 'text-orange-500'}`} dir="ltr">{t.rt}</span>
+                                            <span className={`text-[15px] font-black ${t.rt <= 20 ? 'text-red-500' : 'text-[#ff5a00]'}`} dir="ltr">{t.rt}</span>
                                         </button>
                                     ))}
                                 </div>
